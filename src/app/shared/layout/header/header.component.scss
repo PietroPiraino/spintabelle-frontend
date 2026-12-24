@@ -560,6 +560,7 @@
   .header__theme-menu {
     position: static;
     display: flex;
+    flex-wrap: wrap;
     gap: 0.4rem;
     min-width: 0;
     margin-top: 0;
@@ -593,6 +594,14 @@
         content: none; // niente spunta: basta il bordo acceso
       }
     }
+  }
+
+  // Con QUATTRO temi (quello stagionale) le pillole vanno in due righe da due:
+  // la regola conta le voci, quindi a tre temi resta una riga sola e non c'è
+  // niente da togliere a fine stagione.
+  .header__theme-option:first-child:nth-last-child(4),
+  .header__theme-option:first-child:nth-last-child(4) ~ .header__theme-option {
+    flex: 1 1 40%;
   }
 }
 

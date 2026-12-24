@@ -9,7 +9,12 @@ import {
 } from '@angular/core';
 import { SceneResources } from '../../../shared/three/disposable-scene';
 import { seededRandom } from '../../../shared/three/seeded-random';
-import { bindSuitPalette, createSuitPoints } from '../../../shared/three/suit-points';
+import { temaScuro } from '../../../core/tema-scuro';
+import {
+  bindSuitPalette,
+  createSuitPoints,
+  drawSnowAtlas,
+} from '../../../shared/three/suit-points';
 
 type ThreeModule = typeof import('three');
 
@@ -287,6 +292,31 @@ export class Hero3dComponent implements OnDestroy {
 
     const { positions, angles, alphas, seeds } = sp;
 
+    // Natale: gli stessi semi, che invece di salire SCENDONO, con i fiocchi al
+    // posto di picche e fiori. Cambiano texture e verso, non il numero di
+    // particelle: nessun peso in più. L'atlante si disegna solo se serve.
+    const uAtlas = sp.material.uniforms['uAtlas'];
+    const atlanteSemi = uAtlas.value;
+    let atlanteNeve: import('three').CanvasTexture | null = null;
+    let nevica = false;
+    // Centro e mezza larghezza della polvere, e gli stessi due per la neve: a
+    // questa profondità l'inquadratura è centrata su x≈3.9 e larga ~6·aspect
+    // per lato (camera fov 38 @ z14 che guarda a x=3.2).
+    const DUST_CX = 3.5;
+    const DUST_SX = 6;
+    const NEVE_X = 3.9;
+    let neveSemiX = DUST_SX;
+    const aggiornaNeve = () => {
+      const natale = document.documentElement.dataset['theme'] === 'natale';
+      if (natale === nevica) return;
+      nevica = natale;
+      if (natale && !atlanteNeve) {
+        atlanteNeve = res.track(new THREE.CanvasTexture(drawSnowAtlas()));
+        atlanteNeve.flipY = false;
+      }
+      uAtlas.value = natale ? atlanteNeve : atlanteSemi;
+    };
+
     // Stato della polvere: home y (per il wrap), fase d'ondeggio, ampiezze.
     const rand = seededRandom(0xb1f);
     const dustBaseX = new Float32Array(DUST);
@@ -394,13 +424,24 @@ export class Hero3dComponent implements OnDestroy {
       camera.lookAt(3.2, 0, 0);
 
       // ---- polvere: deriva verso l'alto + ondeggio + rotazione, tutto lento ----
+      aggiornaNeve();
       for (let i = 0; i < DUST; i++) {
-        // deriva verticale lentissima con wrap quando esce in alto
-        dustY[i] += dustRiseSpeed[i] * dt;
-        if (dustY[i] > DUST_Y1) dustY[i] = DUST_Y0;
+        // deriva verticale lentissima con wrap quando esce dal bordo; a Natale
+        // scende, e un po' più svelta: così si legge come neve
+        if (nevica) {
+          dustY[i] -= dustRiseSpeed[i] * 4 * dt;
+          if (dustY[i] < DUST_Y0) dustY[i] = DUST_Y1;
+        } else {
+          dustY[i] += dustRiseSpeed[i] * dt;
+          if (dustY[i] > DUST_Y1) dustY[i] = DUST_Y0;
+        }
         const sway = Math.sin(t * 0.18 + dustPhase[i]) * dustSwayAmp[i];
-        positions[i * 3] = dustBaseX[i] + sway;
-        positions[i * 3 + 1] = dustY[i];
+        // la neve copre TUTTA l'inquadratura: si allarga col formato dello
+        // schermo e nasce sopra il bordo, dove la comparsa non si vede
+        positions[i * 3] = nevica
+          ? NEVE_X + ((dustBaseX[i] - DUST_CX) / DUST_SX) * neveSemiX + sway
+          : dustBaseX[i] + sway;
+        positions[i * 3 + 1] = nevica ? dustY[i] * 1.25 : dustY[i];
         positions[i * 3 + 2] = dustZ[i];
         angles[i] = Math.sin(t * 0.22 + dustPhase[i]) * dustAngAmp[i];
       }
@@ -458,7 +499,7 @@ export class Hero3dComponent implements OnDestroy {
       sp.material.uniforms['uTime'].value = t;
       // fade-in globale del pulviscolo; boost per-tema (il teal su navy e il
       // navy su crema si perdono entrambi, in misura diversa)
-      const opTarget = document.documentElement.dataset['theme'] === 'dark' ? 1.5 : 1.35;
+      const opTarget = temaScuro() ? 1.5 : 1.35;
       const op = sp.material.uniforms['uOpacity'];
       op.value = Math.min(opTarget, op.value + dt / 1.4);
 
@@ -471,6 +512,7 @@ export class Hero3dComponent implements OnDestroy {
       renderer.setSize(clientWidth, clientHeight, false);
       camera.aspect = clientWidth / clientHeight;
       camera.updateProjectionMatrix();
+      neveSemiX = Math.max(DUST_SX, camera.aspect * 6.2);
       // la polvere/scia usano l'attenuazione prospettica in pixel: tieni il
       // uPixelRatio allineato al renderer dopo ogni resize
       sp.material.uniforms['uPixelRatio'].value = renderer.getPixelRatio();

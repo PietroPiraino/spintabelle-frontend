@@ -28,6 +28,13 @@
         if (theme !== 'light' && theme !== 'dark' && theme !== 'tramonto') {
           theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
         }
+        // Natale: acceso per tutti fino alla mezzanotte italiana fra il 10 e l'11
+        // gennaio, salvo chi ha scelto un altro tema dal menu.
+        if (Date.now() < Date.parse('2027-01-11T00:00:00+01:00')) {
+          if (localStorage.getItem('bff-natale') !== 'off') theme = 'natale';
+        } else {
+          localStorage.removeItem('bff-natale');
+        }
         document.documentElement.dataset.theme = theme;
       } catch (e) {
         document.documentElement.dataset.theme = 'light';
@@ -74,6 +81,18 @@
       --card-bg: #ffffff;
       --card-ink: #1b2a4a;
     }
+    :root[data-theme='natale'] {
+      --bg: #0a1a16;
+      --ink: #f3ecd9;
+      --muted: rgba(243, 236, 217, 0.68);
+      --line: rgba(243, 236, 217, 0.16);
+      --copper: #c9302d;
+      --glow-1: rgba(240, 82, 79, 0.15);
+      --glow-2: rgba(255, 207, 112, 0.09);
+      --card-bg: #ffffff;
+      --card-ink: #1b2a4a;
+    }
+    :root[data-theme='natale'] a.btn:not(.btn--primary):hover { color: #ffc46b; border-color: #ffc46b; }
     * { box-sizing: border-box; }
     body {
       margin: 0;

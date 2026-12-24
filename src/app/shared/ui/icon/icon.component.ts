@@ -101,6 +101,8 @@ export const ICON_NAMES = [
   'sun',
   'sunset',
   'moon',
+  // il tema stagionale «Natale»
+  'snowflake',
   // La voce «Awards» del pannello (3 Max Hyper Awards).
   'trophy',
 ] as const;
@@ -510,6 +512,17 @@ export type IconName = (typeof ICON_NAMES)[number];
       }
       @case ('moon') {
         <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+      }
+      @case ('snowflake') {
+        <path d="M12 2v20" />
+        <path d="m3.34 7 17.32 10" />
+        <path d="M20.66 7 3.34 17" />
+        <path d="m9 4 3 2.5L15 4" />
+        <path d="m9 20 3-2.5 3 2.5" />
+        <path d="m3.6 10.8 3.7-1.5-.6-3.9" />
+        <path d="m20.4 13.2-3.7 1.5.6 3.9" />
+        <path d="m17.3 5.4-.6 3.9 3.7 1.5" />
+        <path d="m6.7 18.6.6-3.9-3.7-1.5" />
       }
       <!--
         ⚠️ Tre cerchi PIENI in un set a contorno: senza

@@ -1256,7 +1256,7 @@
     height: 52px;
     border: 0;
     background: var(--copper-500);
-    color: #ffffff;
+    color: var(--su-accento);
     box-shadow: var(--glow-copper);
 
     &:hover:not(:disabled) {
@@ -1311,7 +1311,7 @@
 
   &.is-attiva {
     background: var(--copper-500);
-    color: #ffffff;
+    color: var(--su-accento);
   }
 }
 
@@ -1395,7 +1395,7 @@
   &.is-corrente {
     background: var(--copper-500);
     border-color: var(--copper-500);
-    color: #ffffff;
+    color: var(--su-accento);
   }
 
   // I passi che non sono decisioni si distinguono: si subiscono, non si scelgono.

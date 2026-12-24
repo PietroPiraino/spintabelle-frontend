@@ -2,6 +2,7 @@ import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import {
   Injectable,
   PLATFORM_ID,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -14,9 +15,21 @@ import {
 // modo in cui `app-icon` fallisce quando il nome non ha il suo ramo @case.
 import type { IconName } from '../../shared/ui/icon/icon.component';
 
-export type Theme = 'light' | 'tramonto' | 'dark';
+export type Theme = 'light' | 'tramonto' | 'dark' | 'natale';
 
 const STORAGE_KEY = 'bff-theme';
+
+/**
+ * Il tema stagionale: acceso per tutti fino a questo istante (la mezzanotte
+ * italiana fra il 10 e l'11 gennaio), poi sparisce da solo, senza un deploy.
+ * ⚠️ La stessa data sta nello script anti-lampo di `src/index.html` e in
+ * `public/404.html`: le confronta `scripts/lib/natale.test.mjs`.
+ */
+const NATALE_FINE = Date.parse('2027-01-11T00:00:00+01:00');
+/** `off` = chi visita ha scelto un altro tema durante le feste. */
+const NATALE_KEY = 'bff-natale';
+
+const inStagione = (): boolean => Date.now() < NATALE_FINE;
 
 export interface ThemeOption {
   value: Theme;
@@ -37,12 +50,14 @@ const OPTIONS: ThemeOption[] = [
   { value: 'tramonto', name: 'Tramonto', icon: 'sunset' },
   { value: 'dark', name: 'Notte', icon: 'moon' },
 ];
+const NATALE: ThemeOption = { value: 'natale', name: 'Natale', icon: 'snowflake' };
 
 /** colore della cornice browser (meta theme-color) per ogni tema */
 const META_COLORS: Record<Theme, string> = {
   light: '#f7f5f0',
   tramonto: '#fdeee4',
   dark: '#0b1124',
+  natale: '#0a1a16',
 };
 
 /**
@@ -57,7 +72,12 @@ export class ThemeService {
   private readonly doc = inject(DOCUMENT);
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 
-  readonly options = OPTIONS;
+  /**
+   * ⚠️ Nasce coi tre temi fissi e guadagna «Natale» solo DOPO la prima resa nel
+   * browser: l'HTML è statico, e una voce scritta al build ci resterebbe anche
+   * a feste finite, oltre a non combaciare con la resa del client.
+   */
+  readonly options = signal<ThemeOption[]>(OPTIONS);
   readonly theme = signal<Theme>(this.initialTheme());
 
   /** icona del tema attivo (trigger del menù) */
@@ -65,10 +85,13 @@ export class ThemeService {
     // ⚠️ Il ripiego e' un NOME del set, non un carattere: con `icon: IconName`
     // una stringa qualunque qui non compilerebbe piu'. Scatta solo con un
     // `data-theme` sconosciuto, cioe' quasi mai, cioe' quando nessuno guarda.
-    () => OPTIONS.find((o) => o.value === this.theme())?.icon ?? 'sun',
+    () => [...OPTIONS, NATALE].find((o) => o.value === this.theme())?.icon ?? 'sun',
   );
 
   constructor() {
+    afterNextRender(() => {
+      if (inStagione()) this.options.set([...OPTIONS, NATALE]);
+    });
     effect(() => {
       const theme = this.theme();
       // In prerender (Node/domino) non tocchiamo il DOM: `dataset`/localStorage
@@ -79,6 +102,9 @@ export class ThemeService {
       this.doc
         .querySelector('meta[name="theme-color"]')
         ?.setAttribute('content', META_COLORS[theme]);
+      // ⚠️ Natale non si salva: `bff-theme` resta il tema di prima, ed è ciò che
+      // ognuno ritrova a feste finite.
+      if (theme === 'natale') return;
       try {
         localStorage.setItem(STORAGE_KEY, theme);
       } catch {
@@ -89,6 +115,15 @@ export class ThemeService {
 
   set(theme: Theme): void {
     this.theme.set(theme);
+    if (!this.isBrowser || !inStagione()) return;
+    // ⚠️ Serve una chiave a parte: `bff-theme` la scrive l'effect a OGNI visita,
+    // anche a chi non ha mai aperto il menu, quindi non dice chi ha scelto.
+    try {
+      if (theme === 'natale') localStorage.removeItem(NATALE_KEY);
+      else localStorage.setItem(NATALE_KEY, 'off');
+    } catch {
+      /* storage non disponibile: la scelta vale solo per la sessione */
+    }
   }
 
   private initialTheme(): Theme {
@@ -96,7 +131,7 @@ export class ThemeService {
     // browser); evita di leggere `dataset` che su domino è undefined.
     if (!this.isBrowser) return 'light';
     const current = this.doc.documentElement.dataset['theme'];
-    return OPTIONS.some((o) => o.value === current)
+    return [...OPTIONS, NATALE].some((o) => o.value === current)
       ? (current as Theme)
       : 'light';
   }

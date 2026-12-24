@@ -99,7 +99,7 @@
           <app-icon [name]="themeService.icon()" [size]="18" />
         </button>
         <div class="header__menu header__theme-menu" role="menu" aria-label="Tema">
-          @for (t of themeService.options; track t.value) {
+          @for (t of themeService.options(); track t.value) {
             <button
               type="button"
               class="header__theme-option"

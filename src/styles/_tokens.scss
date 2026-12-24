@@ -2,6 +2,11 @@
 // Design tokens — "ghiaccio e neon"
 // Tema chiaro: bianco caldo, testo navy dal logo BFF,
 // neon arancio elettrico + ciano per gli accenti
+//
+// ⚠️ Il quarto tema, «Natale» (stagionale), NON è in questo file: i suoi token
+// stanno in `src/index.html` e gli addobbi in `_natale.scss`. Un token nuovo
+// aggiunto al blocco di Notte va aggiunto anche là — lo pretende
+// `scripts/lib/natale.test.mjs`.
 // ============================================================
 
 :root {
@@ -78,6 +83,10 @@
   // il sito — e non c'era modo di trovarli se non cercando il letterale. Con un
   // token il colore dell'inchiostro sul rame è una decisione sola.
   --ink-on-copper: #2a1404;
+
+  // Testo e icone sopra l'accento PIENO (`--copper-500`, non il gradiente).
+  // Bianco nei tre temi; a Natale l'accento è oro chiaro e il bianco sparisce.
+  --su-accento: #ffffff;
 
   // Tipografia
   --font-display: 'Bricolage Grotesque', 'Segoe UI', sans-serif;

@@ -89,7 +89,13 @@
   <link rel="preload" as="font" type="font/woff2" href="/fonts/bricolage-grotesque-latin.woff2" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="/fonts/instrument-sans-latin.woff2" crossorigin>
 
-  <!-- Tema applicato PRIMA del paint: niente flash chiaro/scuro -->
+  <!--
+    Tema applicato PRIMA del paint: niente flash chiaro/scuro.
+    ⚠️ La data di fine del tema Natale sta in TRE posti (qui, public/404.html e
+    core/services/theme.service.ts): li confronta scripts/lib/natale.test.mjs.
+    ⚠️ La data si legge QUI e mai al build: queste pagine sono statiche, e un
+    addobbo deciso dal build resterebbe acceso fino al deploy successivo.
+  -->
   <script>
     (function () {
       try {
@@ -97,12 +103,107 @@
         if (theme !== 'light' && theme !== 'dark' && theme !== 'tramonto') {
           theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
         }
+        // Natale: acceso per tutti fino alla mezzanotte italiana fra il 10 e l'11
+        // gennaio, salvo chi ha scelto un altro tema dal menu.
+        if (Date.now() < Date.parse('2027-01-11T00:00:00+01:00')) {
+          if (localStorage.getItem('bff-natale') !== 'off') theme = 'natale';
+        } else {
+          localStorage.removeItem('bff-natale');
+        }
         document.documentElement.dataset.theme = theme;
       } catch (e) {
         document.documentElement.dataset.theme = 'light';
       }
     })();
   </script>
+
+  <!--
+    I token del tema Natale. ⚠️ Stanno QUI e non in styles/_tokens.scss, e non è
+    una svista: sulle pagine prerenderizzate la CSS critica inlinata dal build
+    contiene i soli token di `:root` (al build <html> non ha data-theme, quindi
+    i blocchi degli altri temi vengono scartati) e il resto arriva col foglio
+    esterno, dopo la prima resa. Per un tema acceso a TUTTI vorrebbe dire un
+    lampo chiaro a ogni primo ingresso. Un <style> scritto qui il build non lo
+    tocca. Gli addobbi (lucine, cappellino) stanno in styles/_natale.scss.
+    ⚠️ Il tema è SCURO: deve ridefinire ogni token che ridefinisce Notte, o quel
+    valore ricade su quello di Ghiaccio. Lo controlla scripts/lib/natale.test.mjs.
+  -->
+  <style>
+    :root[data-theme='natale'] {
+      --bg-0: #06120f;
+      --bg-1: #0a1a16; /* abete di notte (fondo pagina) */
+      --surface-1: #11261f;
+      --surface-2: #173028;
+      --surface-glass: rgba(17, 38, 31, 0.7);
+
+      /* accenti a lume di candela: oro per testo, link e bordi */
+      --copper-600: #ffc46b;
+      --copper-500: #ffa63d;
+      --copper-400: #ffb95a;
+      --ember: #ffb95a;
+      --gold: #ffcf70;
+      --neon-cyan: #c4f1e6; /* ghiaccio: fuoco, dettagli, neve */
+      --felt: #4fe0a6;
+      /* ⚠️ Il rosso ha un token SUO e non è un accento generico: usato per il
+         testo si confonderebbe con un errore. Lo leggono il bottone primario,
+         i cuori e i quadri dell'hero, la prima serie dei grafici. */
+      --natale-rosso: #f0524f;
+      --natale-neve: #f4fffb;
+      --su-accento: #2a1404;
+      --danger: #ff9d8c;
+
+      --cream-100: #f3ecd9;
+      --cream-300: #ddd3b8;
+      --text: #f3ecd9;
+      --text-muted: rgba(243, 236, 217, 0.68);
+      --text-faint: rgba(243, 236, 217, 0.42);
+
+      --line: rgba(243, 236, 217, 0.11);
+      --line-strong: rgba(243, 236, 217, 0.23);
+
+      --glass-bg: rgba(10, 26, 22, 0.8);
+      --glass-strong: rgba(6, 18, 15, 0.97);
+      --btn-ghost-bg: rgba(243, 236, 217, 0.05);
+      --gold-text: #ffcf70;
+      --halo: rgba(10, 26, 22, 0.92);
+      --logo-plate: #ffffff;
+
+      /* tabelle GTO: gli stessi valori di Notte, lì il colore è un codice */
+      --act-fold: #38456b;
+      --act-check: #0bc9b9;
+      --act-call: #15bd80;
+      --act-raise-1: #ffb547;
+      --act-raise-2: #ff6a1f;
+      --act-raise-3: #f25410;
+      --act-allin: #ff3d71;
+
+      /* con l'accento dorato la prima e la seconda serie sarebbero gemelle */
+      --serie-1: var(--natale-rosso);
+
+      --glow-copper: 0 0 40px rgba(240, 82, 79, 0.32);
+      --glow-copper-strong: 0 8px 44px rgba(240, 82, 79, 0.48);
+      --glow-cyan: 0 0 0 3px rgba(196, 241, 230, 0.28);
+      --shadow-card: 0 18px 50px rgba(2, 8, 6, 0.55);
+      --shadow-pop: 0 24px 70px rgba(2, 8, 6, 0.75);
+      --scrim: rgba(1, 6, 4, 0.7);
+
+      color-scheme: dark;
+
+      /* feltro del replayer: come Notte */
+      --feltro-1: #a8471c;
+      --feltro-2: #66290e;
+      --feltro-sponda: #0c1224;
+      --feltro-testo: #f4efe6;
+      --feltro-tenue: rgba(244, 239, 230, 0.58);
+      --feltro-riga: rgba(244, 239, 230, 0.14);
+    }
+    :root[data-theme='natale'] body {
+      background-image:
+        radial-gradient(900px 480px at 85% -6%, rgba(240, 82, 79, 0.15), transparent 60%),
+        radial-gradient(720px 460px at -8% 18%, rgba(255, 207, 112, 0.09), transparent 62%),
+        radial-gradient(1000px 600px at 60% 115%, rgba(79, 224, 166, 0.09), transparent 65%);
+    }
+  </style>
 
   <!-- Loader pre-bootstrap: visibile finché Angular non rimpiazza il contenuto di app-root -->
   <style>
@@ -184,6 +285,21 @@
     [data-theme='tramonto'] .boot-loader__bar::after {
       background: linear-gradient(90deg, #f43f7f, #ffb547);
       box-shadow: 0 0 10px rgba(244, 63, 127, 0.6);
+    }
+    [data-theme='natale'] .boot-loader {
+      background: #0a1a16;
+      background-image:
+        radial-gradient(700px 420px at 85% -6%, rgba(240, 82, 79, 0.15), transparent 60%),
+        radial-gradient(560px 400px at -8% 18%, rgba(255, 207, 112, 0.09), transparent 62%);
+      color: #f3ecd9;
+    }
+    [data-theme='natale'] .boot-loader__card { color: #16223f; }
+    [data-theme='natale'] .boot-loader__card:nth-child(3) { color: #c9302d; }
+    [data-theme='natale'] .boot-loader__brand em { color: #ffb95a; }
+    [data-theme='natale'] .boot-loader__bar { background: rgba(243, 236, 217, 0.12); }
+    [data-theme='natale'] .boot-loader__bar::after {
+      background: linear-gradient(90deg, #f0524f, #ffcf70);
+      box-shadow: 0 0 10px rgba(240, 82, 79, 0.6);
     }
   </style>
 </head>

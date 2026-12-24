@@ -1,4 +1,5 @@
 import type { ThreeModule } from './diorama.types';
+import { temaScuro } from '../../core/tema-scuro';
 import type { SceneResources } from './disposable-scene';
 import { seededRandom } from './seeded-random';
 
@@ -32,6 +33,41 @@ export function drawSuitAtlas(size = 256): HTMLCanvasElement {
   ];
   for (const [symbol, col, row] of suits) {
     ctx.fillText(symbol, col * cell + cell / 2, row * cell + cell / 2 + cell * 0.04);
+  }
+  return canvas;
+}
+
+/**
+ * L'atlante di Natale: fiocchi di neve al posto di ♠ e ♣ (i semi "neri", che
+ * prendono il colore ghiaccio), ♥ e ♦ restano. Stesse celle e stessa misura di
+ * `drawSuitAtlas`: si scambia la texture e nient'altro.
+ */
+export function drawSnowAtlas(size = 256): HTMLCanvasElement {
+  const canvas = drawSuitAtlas(size);
+  const ctx = canvas.getContext('2d')!;
+  const cell = size / 2;
+  const raggio = cell * 0.4;
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = cell * 0.07;
+  ctx.lineCap = 'round';
+  for (const [col, row] of [
+    [0, 0],
+    [1, 1],
+  ]) {
+    ctx.clearRect(col * cell, row * cell, cell, cell);
+    ctx.save();
+    ctx.translate((col + 0.5) * cell, (row + 0.5) * cell);
+    for (let braccio = 0; braccio < 6; braccio++) {
+      ctx.rotate(Math.PI / 3);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(0, -raggio);
+      ctx.moveTo(-raggio * 0.28, -raggio * 0.88);
+      ctx.lineTo(0, -raggio * 0.6);
+      ctx.lineTo(raggio * 0.28, -raggio * 0.88);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
   return canvas;
 }
@@ -231,12 +267,18 @@ export function bindSuitPalette(material: import('three').ShaderMaterial): () =>
   const apply = () => {
     const css = getComputedStyle(document.documentElement);
     const token = (name: string) => css.getPropertyValue(name).trim();
-    const dark = document.documentElement.dataset['theme'] === 'dark';
+    const dark = temaScuro();
+    const natale = document.documentElement.dataset['theme'] === 'natale';
     const u = material.uniforms;
     (u['uColorA'].value as { set(c: string): unknown }).set(
-      token(dark ? '--neon-cyan' : '--navy-700'),
+      token(natale ? '--natale-neve' : dark ? '--neon-cyan' : '--navy-700'),
     );
-    (u['uColorB'].value as { set(c: string): unknown }).set(token('--copper-500'));
+    // A Natale l'accento del sito è oro: i cuori e i quadri restano rossi, e i
+    // semi "neri" sono neve (il ghiaccio di --neon-cyan qui uscirebbe verde: lo
+    // shader scrive i colori lineari così come sono, cioè più saturi).
+    (u['uColorB'].value as { set(c: string): unknown }).set(
+      token(natale ? '--natale-rosso' : '--copper-500'),
+    );
     (u['uColorC'].value as { set(c: string): unknown }).set(
       token(dark ? '--gold' : '--neon-cyan'),
     );

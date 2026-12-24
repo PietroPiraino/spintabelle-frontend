@@ -10,6 +10,7 @@ import {
   viewChild,
   ChangeDetectionStrategy,
 } from '@angular/core';
+import { temaScuro } from '../../../core/tema-scuro';
 import type { BustData } from '../engine/types';
 
 const intFmt = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 0 });
@@ -105,7 +106,7 @@ export class VarianzaBustChartComponent {
     const cLine = this.token('--line') || 'rgba(120,130,150,.25)';
     const cText = this.token('--text-muted') || '#889';
     const font = this.token('--font-mono') || 'ui-monospace, monospace';
-    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    const dark = temaScuro();
 
     const m = b.curves.length;
     const cols = b.curves[0].length;
