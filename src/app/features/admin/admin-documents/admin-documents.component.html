@@ -81,8 +81,6 @@
                 <td>
                   @if (doc.visibility === 'USER') {
                     <span class="badge badge--free">Gratis</span>
-                  } @else if (doc.visibility === 'SQUALO') {
-                    <span class="badge badge--premium">Solo Squalo</span>
                   } @else {
                     <span class="badge badge--premium">Abbonati</span>
                   }
@@ -199,10 +197,7 @@
             <label for="visibility">Visibilità</label>
             <select id="visibility" class="input" formControlName="visibility">
               <option value="USER">Tutti i registrati</option>
-              <option value="PESCE_ROSSO">
-                Abbonati (Pesce Rosso e Squalo)
-              </option>
-              <option value="SQUALO">Solo Squalo</option>
+              <option value="SQUALO">Abbonati</option>
             </select>
           </div>
         </div>

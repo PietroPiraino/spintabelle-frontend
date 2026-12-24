@@ -115,6 +115,28 @@ export class AdminUsersService {
     );
   }
 
+  /**
+   * Sospende o riattiva l'accesso a lezioni, documenti e live. Il ruolo e la
+   * scadenza non cambiano; il motivo è obbligatorio e finisce nel log.
+   */
+  sospendiContenuti(
+    id: string,
+    sospeso: boolean,
+    motivo: string,
+  ): Observable<AdminUser> {
+    return this.http.patch<AdminUser>(`${API}/admin/users/${id}/sospensione`, {
+      sospeso,
+      motivo,
+    });
+  }
+
+  /** Il fascicolo in PDF: condizioni accettate, limite superato, aperture. */
+  fascicolo(id: string): Observable<Blob> {
+    return this.http.get(`${API}/admin/users/${id}/fascicolo`, {
+      responseType: 'blob',
+    });
+  }
+
   /** Rettifica email / nickname / verificato. */
   updateProfile(
     id: string,

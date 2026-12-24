@@ -89,7 +89,7 @@
             Il calendario delle prossime sessioni è visibile a tutti gli
             iscritti — <a routerLink="/registrazione">registrarsi è gratis</a>.
             La partecipazione è riservata agli abbonati:
-            <a routerLink="/abbonati">i piani sono qui</a>.
+            <a routerLink="/abbonati">l'abbonamento è qui</a>.
           </p>
         </div>
 
@@ -113,8 +113,8 @@
       <span class="eyebrow">Dal vivo</span>
       <h1>Lezioni live</h1>
       <p class="live__intro">
-        Le sessioni dal vivo settimanali. Gli abbonati Pesce Rosso seguono le
-        live low stakes; gli Squalo tutte, anche le high stakes.
+        Due appuntamenti a settimana, uno di teoria e uno di review, aperti a tutti
+        gli abbonati.
       </p>
     </div>
 
@@ -190,8 +190,7 @@
             @if (p.locked) {
               <div class="live-card__locked">
                 <span aria-hidden="true">&#128274;</span>
-                Riservata agli abbonati
-                {{ p.stakes === 'HIGH' ? 'Squalo' : 'Pesce Rosso o Squalo' }}.
+                Riservata agli abbonati.
                 <a routerLink="/abbonati" class="btn btn--primary btn--sm">Abbonati</a>
               </div>
             } @else if (p.mode === 'LIVEKIT' && p.canJoinLive) {

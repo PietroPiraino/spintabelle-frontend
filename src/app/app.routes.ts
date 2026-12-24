@@ -236,7 +236,7 @@ export const routes: Routes = [
     title: 'Abbonati — Best Fish Forever',
     data: {
       description:
-        'Abbonati a Best Fish Forever: lezioni video, tabelle GTO, allenamento e live on-site per Spin & Go e Twister. Piani Pesce Rosso e Squalo.',
+        'Abbonati a Best Fish Forever: lezioni video, tabelle GTO, allenamento e due live a settimana per Spin & Go e Twister. Un solo piano, tutto incluso.',
     },
   },
   {

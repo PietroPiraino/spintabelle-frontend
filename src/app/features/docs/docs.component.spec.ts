@@ -8,6 +8,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { environment } from '../../../environments/environment';
 import { DocumentResource, Paginated } from '../../core/models/api.models';
+import { CONDIZIONI_VERSIONE } from '../../core/condizioni.constants';
 import { AuthService } from '../../core/services/auth.service';
 import { DocsComponent } from './docs.component';
 
@@ -72,6 +73,7 @@ describe('DocsComponent', () => {
       email: 'test@bestfishforever.it',
       role: 'USER',
       verified: true,
+      condizioniUsoVersione: CONDIZIONI_VERSIONE,
     });
     fixture.detectChanges(); // fa girare l'effect
   });
@@ -125,6 +127,36 @@ describe('DocsComponent', () => {
     req.flush({ url: 'https://cdn/x?token=t&expires=1', fileName: 'a.xml' });
     await fixture.whenStable();
 
+    expect(clickSpy).toHaveBeenCalled();
+  });
+
+  it('⚠️ senza condizioni accettate non chiede il link: le mostra, poi scarica', async () => {
+    TestBed.inject(AuthService).user.update((u) => ({
+      ...u!,
+      condizioniUsoVersione: null,
+    }));
+    http.expectOne(isList).flush(pageOf([docOf('a', { locked: false })]));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('app-divieto-copia')).not.toBeNull();
+    const premi = (testo: string) =>
+      Array.from(el.querySelectorAll('button'))
+        .find((b) => b.textContent?.trim() === testo)!
+        .click();
+    premi('Scarica');
+    await fixture.whenStable();
+    http.expectNone(`${API}/documents/a/download`);
+
+    el.querySelector<HTMLInputElement>('dialog input')!.click();
+    await fixture.whenStable();
+    const clickSpy = spyOn(HTMLAnchorElement.prototype, 'click');
+    premi('Accetta e scarica');
+    http.expectOne(`${API}/account/condizioni-uso`).flush({});
+    http
+      .expectOne(`${API}/documents/a/download`)
+      .flush({ url: 'https://cdn/x?token=t', fileName: 'a.xml' });
+    await fixture.whenStable();
     expect(clickSpy).toHaveBeenCalled();
   });
 

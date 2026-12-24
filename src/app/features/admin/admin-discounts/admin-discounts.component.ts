@@ -99,6 +99,12 @@ export class AdminDiscountsComponent {
     'RESTRICTED',
     { nonNullable: true },
   );
+  /**
+   * ⚠️ Non sono più nel form: l'abbonamento è uno solo e ogni codice vale su
+   * quello, anche se era nato per il solo Pesce Rosso (lo decide il server).
+   * Restano per riscrivere i piani di un codice vecchio così come sono quando se
+   * ne modifica un altro campo.
+   */
   protected readonly tierPesceControl = new FormControl(false, {
     nonNullable: true,
   });

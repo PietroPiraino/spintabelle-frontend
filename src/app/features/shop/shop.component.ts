@@ -14,7 +14,7 @@ import {
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
-import { Subject, debounceTime } from 'rxjs';
+import { Subject, debounceTime, switchMap } from 'rxjs';
 import {
   DiscountsValidation,
   GadgetResource,
@@ -33,6 +33,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { ShopService } from '../../core/services/shop.service';
 import { SubscriptionsService } from '../../core/services/subscriptions.service';
 import { apiErrorMessage } from '../../core/utils/http-error';
+import { CondizioniCheckComponent } from '../../shared/ui/condizioni/condizioni-check.component';
 import { HeroCardsComponent } from '../../shared/ui/hero-cards/hero-cards.component';
 
 /** Gadget per pagina: griglia → batch coerente con /docs e /lezioni. */
@@ -41,7 +42,13 @@ const PAGE_SIZE = 24;
 
 @Component({
   selector: 'app-shop',
-  imports: [ReactiveFormsModule, IconComponent, RouterLink, HeroCardsComponent],
+  imports: [
+    ReactiveFormsModule,
+    IconComponent,
+    RouterLink,
+    HeroCardsComponent,
+    CondizioniCheckComponent,
+  ],
   templateUrl: './shop.component.html',
   styleUrl: './shop.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -73,6 +80,11 @@ export class ShopComponent {
   protected readonly actingId = signal<string | null>(null);
   /** id dell'elemento per cui mostrare il riquadro di conferma inline. */
   protected readonly confirmingId = signal<string | null>(null);
+  /** Casella delle condizioni d'uso, per chi non le ha ancora accettate. */
+  protected readonly condizioni = signal(false);
+  protected readonly mancanoCondizioni = computed(
+    () => this.auth.condizioniDaAccettare() && !this.condizioni(),
+  );
   protected readonly successMsg = signal<string | null>(null);
   protected readonly purchaseError = signal<string | null>(null);
 
@@ -313,7 +325,10 @@ export class ShopComponent {
   protected buySubscription(tier: SubscriptionTier): void {
     if (this.actingId()) return;
     this.startPurchase(`subscription:${tier}`);
-    this.shop.buySubscription(tier).subscribe({
+    this.auth
+      .accettaCondizioni()
+      .pipe(switchMap(() => this.shop.buySubscription(tier)))
+      .subscribe({
       next: () => this.onPurchased('Abbonamento attivato!'),
       error: (err: unknown) => this.onPurchaseError(err),
     });

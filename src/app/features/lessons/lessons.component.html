@@ -93,8 +93,8 @@
         <h2>Come funziona l'accesso</h2>
         <p>
           Una parte delle lezioni è aperta a tutti gli iscritti — la
-          registrazione è gratuita. Il resto è riservato agli abbonati, divisi
-          in due piani a seconda dei limiti di gioco coperti. Le lezioni
+          registrazione è gratuita. Il resto è riservato agli abbonati: un
+          solo abbonamento, che copre dai limiti bassi a quelli alti. Le lezioni
           bloccate restano visibili nel catalogo: si vede sempre cosa si
           sbloccherebbe, non una lista vuota.
         </p>
@@ -105,8 +105,8 @@
           <p>
             Le <a routerLink="/tabelle">tabelle GTO preflop</a> e il
             <a routerLink="/simulatore-varianza">simulatore di varianza</a> sono
-            già inclusi nell'account gratuito. I piani con le lezioni complete
-            sono su <a routerLink="/abbonati">abbonamenti</a>.
+            già inclusi nell'account gratuito. L'abbonamento con le lezioni
+            complete è su <a routerLink="/abbonati">questa pagina</a>.
           </p>
         </div>
 
@@ -174,17 +174,20 @@
               Scopri come abbonarti
             </a>
           </div>
-        } @else if (playingId() === lesson.id && lesson.bunnyEmbedUrl) {
+        } @else if (video()?.id === lesson.id) {
           <app-bunny-player
-            [url]="lesson.bunnyEmbedUrl"
+            [url]="video()!.url"
             [videoTitle]="lesson.title"
             (progress)="onProgress(lesson.id, $event)"
           />
+          <app-divieto-copia class="lesson-card__divieto" />
         } @else {
           <button
             type="button"
             class="lesson-card__poster"
             [class.has-thumb]="lesson.thumbnailUrl"
+            [class.is-aprendo]="aprendo() === lesson.id"
+            [attr.aria-disabled]="aprendo() === lesson.id ? 'true' : null"
             (click)="play(lesson.id)"
           >
             @if (lesson.thumbnailUrl) {
@@ -200,6 +203,11 @@
             <span class="lesson-card__play" aria-hidden="true">▶</span>
             <span class="visually-hidden">Guarda {{ lesson.title }}</span>
           </button>
+          @if (erroreVideo()?.id === lesson.id) {
+            <p class="lesson-card__errore" role="alert">
+              {{ erroreVideo()!.messaggio }}
+            </p>
+          }
         }
       </div>
     </ng-template>
@@ -542,6 +550,16 @@
           </button>
         </div>
       }
+    }
+
+    @if (daAccettare()) {
+      <app-modal
+        titolo="Condizioni d'uso"
+        taglia="stretta"
+        (chiusa)="daAccettare.set(null)"
+      >
+        <app-condizioni-accetta azione="Accetta e guarda" (fatto)="dopoCondizioni()" />
+      </app-modal>
     }
   </div>
 </section>

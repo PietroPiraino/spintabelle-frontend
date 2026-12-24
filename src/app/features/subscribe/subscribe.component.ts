@@ -14,7 +14,7 @@ import {
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { forkJoin, take } from 'rxjs';
+import { forkJoin, switchMap, take } from 'rxjs';
 import {
   DiscountsValidation,
   MySubscription,
@@ -27,28 +27,29 @@ import { AuthService } from '../../core/services/auth.service';
 import { ShopService } from '../../core/services/shop.service';
 import { SubscriptionsService } from '../../core/services/subscriptions.service';
 import { apiErrorMessage } from '../../core/utils/http-error';
+import { CondizioniCheckComponent } from '../../shared/ui/condizioni/condizioni-check.component';
 import {
   SubscribeModelComponent,
   SubscribeModelSpec,
 } from './subscribe-model/subscribe-model.component';
 
-/** Vantaggi mostrati per ciascun tier sulla pagina /abbonati. */
-const TIER_FEATURES: Record<SubscriptionTier, string[]> = {
-  PESCE_ROSSO: [
-    '2 lezioni dal vivo low stakes a settimana',
-    'Tutta la libreria video low stakes',
-    'Tabelle GTO e allenamento',
-  ],
-  SQUALO: [
-    'Tutte e 4 le lezioni dal vivo settimanali',
-    'Libreria video completa: low + high stakes',
-    'Tabelle GTO e allenamento',
-  ],
-};
+/** Cosa comprende l'abbonamento. */
+const VANTAGGI: readonly string[] = [
+  '2 lezioni dal vivo a settimana: una di teoria e una di review',
+  'Tutto l’archivio video, low e high stakes',
+  'I materiali della sezione Docs riservati agli abbonati',
+  'Tabelle GTO e allenamento',
+];
 
 @Component({
   selector: 'app-subscribe',
-  imports: [ReactiveFormsModule, RouterLink, DatePipe, SubscribeModelComponent],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    DatePipe,
+    SubscribeModelComponent,
+    CondizioniCheckComponent,
+  ],
   templateUrl: './subscribe.component.html',
   styleUrl: './subscribe.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -62,26 +63,24 @@ export class SubscribeComponent {
   /** Sessione attiva: guida la UI (form d'acquisto vs CTA login). */
   protected readonly isAuth = this.auth.isAuthenticated;
 
-  protected readonly features = TIER_FEATURES;
-  protected readonly tierOrder: SubscriptionTier[] = ['PESCE_ROSSO', 'SQUALO'];
+  protected readonly vantaggi = VANTAGGI;
 
-  /** Mascotte 3D per tier (modelli statici CC-BY da public/models). */
-  protected readonly modelByTier: Record<SubscriptionTier, SubscribeModelSpec> = {
-    PESCE_ROSSO: {
-      url: '/models/fish.glb',
-      alt: 'Pesce — piano Pesce Rosso',
-      accent: 0xff6a1f,
-      // profilo ¾ girato verso l'utente, leggera inclinazione
-      baseRotation: [-0.12, 1.25, 0],
-      tint: { match: 'Fish_01', color: 0xff7a2e }, // corpo virato arancio
-    },
-    SQUALO: {
-      url: '/models/shark.glb',
-      alt: 'Squalo — piano Squalo',
-      accent: 0x39a0c8,
-      baseRotation: [-0.12, -1.25, 0], // speculare al pesce
-    },
+  /** L'unico abbonamento in vendita (`TIER_IN_VENDITA` nel backend). */
+  protected readonly piano: SubscriptionTier = 'SQUALO';
+
+  /** Mascotte 3D (modello statico CC-BY da public/models). */
+  protected readonly modello: SubscribeModelSpec = {
+    url: '/models/shark.glb',
+    alt: 'Squalo, la mascotte dell’abbonamento',
+    accent: 0x39a0c8,
+    baseRotation: [-0.12, -1.25, 0],
   };
+
+  /** Casella delle condizioni d'uso, per chi non le ha ancora accettate. */
+  protected readonly condizioni = signal(false);
+  protected readonly mancanoCondizioni = computed(
+    () => this.auth.condizioniDaAccettare() && !this.condizioni(),
+  );
 
   protected readonly info = signal<PaymentInfo | null>(null);
   protected readonly me = signal<MySubscription | null>(null);
@@ -149,7 +148,7 @@ export class SubscribeComponent {
    * Il prezzo dopo i buoni, espresso in punti. Tutto il conto locale sta su
    * INTERI: sottrarre euro da euro rimetterebbe in gioco l'errore in virgola
    * mobile proprio sul caso che i punti servono a chiudere (un buono del 41%
-   * su Pesce Rosso dà €32,45, e `32.45 * 1000` non fa 32450).
+   * su 55 € dà 32,45 €, e `32.45 * 1000` non fa 32450).
    */
   private readonly priceInPoints = computed(() => {
     const d = this.discounts();
@@ -203,13 +202,6 @@ export class SubscribeComponent {
     return info.tiers.find((t) => t.tier === tier)?.priceEur ?? null;
   });
 
-  protected readonly selectedLabel = computed(() => {
-    const tier = this.selectedTier();
-    const info = this.info();
-    if (!tier || !info) return '';
-    return info.tiers.find((t) => t.tier === tier)?.label ?? '';
-  });
-
   /** Prezzo dopo i soli buoni (i punti non sono uno sconto: sono un pagamento). */
   protected readonly priceAfterVouchers = computed(() => {
     const d = this.discounts();
@@ -220,7 +212,7 @@ export class SubscribeComponent {
    * Quanto c'è davvero da pagare: dopo i buoni E dopo i punti.
    * ⚠️ I punti DEVONO entrare qui: il ramo «omaggio» del template si apre su
    * `=== 0`, e senza questa sottrazione un abbonamento coperto interamente dai
-   * punti continuerebbe a dire «Invia €125 via PayPal».
+   * punti continuerebbe a dire «Invia 79 € via PayPal».
    */
   protected readonly effectivePrice = computed(() => {
     const dopoBuoni = this.priceAfterVouchers();
@@ -310,12 +302,13 @@ export class SubscribeComponent {
     return null;
   });
 
+  /** ⚠️ Non dal listino: chi ha ancora Pesce Rosso lì non lo troverebbe. */
   protected labelFor(tier: SubscriptionTier): string {
-    return this.info()?.tiers.find((t) => t.tier === tier)?.label ?? '';
+    return tier === 'SQUALO' ? 'Squalo' : 'Pesce Rosso';
   }
 
   protected choose(tier: SubscriptionTier): void {
-    // Scegliendo un piano si va al pannello: nasce sotto tutta la griglia.
+    // Si va al pannello, che nasce sotto la card.
     if (this.auth.isAuthenticated()) this.vaiAlPagamento();
 
     // Anonimo: per abbonarsi serve un account → al login, poi ritorno qui.
@@ -339,12 +332,10 @@ export class SubscribeComponent {
   }
 
   /**
-   * Porta al pannello di pagamento, che nasce SOTTO l'intera griglia.
+   * Porta al pannello di pagamento, che nasce SOTTO la card.
    *
-   * ⚠️ Non è una comodità: sotto ~660px la griglia è a una colonna, quindi chi
-   * tocca «Scegli Pesce Rosso» sulla prima card genera il pannello sotto la
-   * SECONDA — a 390px sono ~950px più giù, cioè oltre due schermate. Nessuno
-   * sposta scroll o focus da solo (lo scroll custom di `app.config.ts` scatta
+   * ⚠️ Non è una comodità: sul telefono il pannello nasce sotto la card, fuori
+   * dallo schermo. Nessuno sposta scroll o focus da solo (lo scroll custom di `app.config.ts` scatta
    * solo al cambio di percorso), e l'unico segnale che qualcosa è successo
    * usciva dal campo visivo.
    *
@@ -530,17 +521,22 @@ export class SubscribeComponent {
     const reference = this.reference.value.trim();
     const codes = this.appliedCodes();
     const punti = this.pointsToSpend();
-    this.subs
-      .createRequest({
-        tier,
-        paymentMethod: this.method.value,
-        paymentReference: reference || undefined,
-        discountCodes: codes.length ? codes : undefined,
-        // Solo se > 0: un `pointsSpent: 0` inviato sempre farebbe fallire
-        // l'INTERA chiamata (400 da `forbidNonWhitelisted`) contro un backend
-        // più vecchio, portandosi dietro anche il flusso dei buoni.
-        ...(punti > 0 ? { pointsSpent: punti } : {}),
-      })
+    this.auth
+      .accettaCondizioni()
+      .pipe(
+        switchMap(() =>
+          this.subs.createRequest({
+            tier,
+            paymentMethod: this.method.value,
+            paymentReference: reference || undefined,
+            discountCodes: codes.length ? codes : undefined,
+            // Solo se > 0: un `pointsSpent: 0` inviato sempre farebbe fallire
+            // l'INTERA chiamata (400 da `forbidNonWhitelisted`) contro un
+            // backend più vecchio, portandosi dietro anche il flusso dei buoni.
+            ...(punti > 0 ? { pointsSpent: punti } : {}),
+          }),
+        ),
+      )
       .subscribe({
         next: (request) => {
           this.submitting.set(false);

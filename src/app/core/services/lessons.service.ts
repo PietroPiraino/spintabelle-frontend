@@ -71,24 +71,29 @@ export class LessonsService {
   }
 
   /**
-   * L'utente ha aperto il player di questa lezione.
+   * Chiede il link di UNA lezione, e il server registra l'apertura.
    *
-   * ⚠️ `SKIP_REFRESH`: è un evento accessorio, e senza questo contesto un 401
-   * (sessione scaduta mentre si guarda) farebbe partire il refresh e, se
-   * fallisse, l'interceptor porterebbe l'utente al login. Meglio perdere
-   * l'evento che sbattere fuori qualcuno da un video.
+   * L'elenco non contiene più i link: è il solo modo di averne uno, quindi il
+   * solo punto in cui un account che scarica tutto si può contare. Risponde 429
+   * con `code: 'LIMITE'` oltre il numero di lezioni nuove al giorno.
+   *
+   * ⚠️ Senza `SKIP_REFRESH`, al contrario di `trackProgress`: qui un 401 deve
+   * rinnovare la sessione e riprovare, o il video non partirebbe.
    */
-  trackView(lessonId: string): Observable<{ ok: true }> {
-    return this.http.post<{ ok: true }>(
-      `${API}/lessons/${lessonId}/view`,
+  play(lessonId: string): Observable<{ bunnyEmbedUrl: string }> {
+    return this.http.post<{ bunnyEmbedUrl: string }>(
+      `${API}/lessons/${lessonId}/play`,
       {},
-      { context: new HttpContext().set(SKIP_REFRESH, true) },
     );
   }
 
   /**
    * Avanzamento della visione (secondi guardati al massimo + durata del video).
-   * Stesso `SKIP_REFRESH` di `trackView`, per lo stesso motivo.
+   *
+   * ⚠️ `SKIP_REFRESH`: è un evento accessorio, e senza questo contesto un 401
+   * (sessione scaduta mentre si guarda) farebbe partire il refresh e, se
+   * fallisse, l'interceptor porterebbe l'utente al login. Meglio perdere
+   * l'evento che sbattere fuori qualcuno da un video.
    */
   trackProgress(
     lessonId: string,

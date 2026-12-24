@@ -99,8 +99,8 @@
             Registrarsi è gratis e apre subito le
             <a routerLink="/tabelle">tabelle preflop</a> e il
             <a routerLink="/simulatore-varianza">simulatore di varianza</a>. I
-            piani con i materiali completi sono su
-            <a routerLink="/abbonati">abbonamenti</a>.
+            materiali completi sono compresi
+            nell'<a routerLink="/abbonati">abbonamento</a>.
           </p>
         </div>
 
@@ -138,6 +138,7 @@
         Filtri e report per PokerTracker 4, PDF, fogli Excel e documenti
         scaricabili per studiare lontano dal tavolo.
       </p>
+      <app-divieto-copia />
 
       @if (docs()) {
         <div class="spread docs__toolbar">
@@ -200,8 +201,6 @@
                   <span class="badge badge--tag">{{ categoryLabel(doc.category) }}</span>
                   @if (doc.visibility === 'USER') {
                     <span class="badge badge--free">Gratis</span>
-                  } @else if (doc.visibility === 'SQUALO') {
-                    <span class="badge badge--premium">Solo Squalo</span>
                   } @else {
                     <span class="badge badge--premium">Abbonati</span>
                   }
@@ -258,6 +257,16 @@
           </button>
         </div>
       }
+    }
+
+    @if (daAccettare()) {
+      <app-modal
+        titolo="Condizioni d'uso"
+        taglia="stretta"
+        (chiusa)="daAccettare.set(null)"
+      >
+        <app-condizioni-accetta azione="Accetta e scarica" (fatto)="dopoCondizioni()" />
+      </app-modal>
     }
   </div>
 </section>

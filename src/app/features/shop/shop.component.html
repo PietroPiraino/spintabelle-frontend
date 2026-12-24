@@ -228,7 +228,7 @@
     @if (catalog(); as cat) {
       @if (cat.subscriptions.length) {
         <section class="shop__section">
-          <h2>Abbonamenti</h2>
+          <h2>Abbonamento</h2>
           <div class="grid grid--2">
             @for (s of cat.subscriptions; track s.tier; let i = $index) {
               <article
@@ -245,7 +245,7 @@
                   <div class="shop-card__body">
                     <h3>{{ s.label }}</h3>
                     <p class="shop-card__desc">
-                      Attiva il tier {{ s.label }} subito, coi tuoi punti.
+                      Attiva subito l'abbonamento, coi tuoi punti.
                     </p>
                   </div>
                 </div>
@@ -258,12 +258,13 @@
                   @if (confirmingId() === 'subscription:' + s.tier) {
                     <div class="shop-card__confirm">
                       <span>Confermi la spesa di {{ fmt(s.pricePoints) }} punti?</span>
+                      <app-condizioni-check [(accettate)]="condizioni" />
                       <div class="row">
                         <button
                           type="button"
                           class="btn btn--primary btn--sm"
                           (click)="buySubscription(s.tier)"
-                          [disabled]="actingId() !== null"
+                          [disabled]="mancanoCondizioni() || actingId() !== null"
                         >
                           {{ actingId() === 'subscription:' + s.tier ? 'Attendi…' : 'Conferma' }}
                         </button>

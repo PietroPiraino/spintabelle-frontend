@@ -73,7 +73,7 @@ describe('AccountPanoramicaComponent — «Il tuo accesso», per ruolo', () => {
     const ctx = await apri();
     expect(ctx.testo()).toContain('Nessun abbonamento attivo');
     expect(ctx.el.querySelector('a.btn--primary[href="/abbonati"]')!.textContent).toContain(
-      'Scopri gli abbonamenti',
+      "Scopri l'abbonamento",
     );
   });
 
@@ -125,7 +125,7 @@ describe('AccountPanoramicaComponent — «Il tuo accesso», per ruolo', () => {
     expect(ctx.testo()).not.toContain('PayPal');
     expect(ctx.testo()).toContain('125.000 punti usati');
     expect(ctx.testo()).toContain('Vedi o ritira la richiesta');
-    expect(ctx.testo()).not.toContain('Scopri gli abbonamenti');
+    expect(ctx.testo()).not.toContain("Scopri l'abbonamento");
     expect(ctx.testo()).not.toContain('Nessun abbonamento');
   });
 
@@ -144,7 +144,7 @@ describe('AccountPanoramicaComponent — «Il tuo accesso», per ruolo', () => {
     });
     expect(ctx.testo()).toContain('non è stata approvata');
     expect(ctx.testo()).toContain('Pagamento non trovato');
-    expect(ctx.testo()).toContain('Scopri gli abbonamenti');
+    expect(ctx.testo()).toContain("Scopri l'abbonamento");
   });
 
   it('/subscriptions/me in errore: la riga del ruolo resta, con «Riprova» e senza inventare niente', async () => {

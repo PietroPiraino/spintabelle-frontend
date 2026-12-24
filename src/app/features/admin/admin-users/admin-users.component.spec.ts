@@ -338,7 +338,8 @@ describe('AdminUsersComponent', () => {
       const riga = motivo.closest('.admin-panel__row') as HTMLElement;
       const r = (el: Element) => el.getBoundingClientRect();
       expect(riga.classList).not.toContain('admin-panel__row--in-alto');
-      expect(getComputedStyle(riga).alignItems).toBe('flex-end');
+      // Chrome 158 serializza `flex-end` come `flow-end`.
+      expect(getComputedStyle(riga).alignItems).toMatch(/^(flex|flow)-end$/);
 
       const applica = [...riga.querySelectorAll('button')].find((b) =>
         b.textContent?.includes('Applica'),
@@ -512,6 +513,103 @@ describe('AdminUsersComponent', () => {
 
         // Compare subito nell'elenco, marcata per quello che è.
         expect(testo()).toContain('Registrata da te');
+      });
+    });
+
+    describe('scaricare il fascicolo', () => {
+      const URL_FASC = `${environment.API_URL}/admin/users/u1/fascicolo`;
+      const premi = () =>
+        (
+          [...fixture.nativeElement.querySelectorAll('button')].find(
+            (b: HTMLButtonElement) =>
+              b.textContent?.includes('Scarica il fascicolo'),
+          ) as HTMLButtonElement
+        ).click();
+
+      it('salva il PDF col nome della persona', async () => {
+        await rispondi(pagina([utente()]));
+        await apri();
+        let nome = '';
+        spyOn(HTMLAnchorElement.prototype, 'click').and.callFake(function (
+          this: HTMLAnchorElement,
+        ) {
+          nome = this.download;
+        });
+        premi();
+        http.expectOne(URL_FASC).flush(new Blob(['%PDF-']));
+        await stabilizza();
+        expect(nome).toMatch(/^fascicolo-[\w-]+-\d{4}-\d{2}-\d{2}\.pdf$/);
+      });
+
+      it('⚠️ se non riesce lo dice dentro la scheda', async () => {
+        await rispondi(pagina([utente()]));
+        await apri();
+        premi();
+        http
+          .expectOne(URL_FASC)
+          .flush(new Blob(['{}']), { status: 500, statusText: 'x' });
+        // Il corpo dell'errore è un Blob: si legge in modo asincrono.
+        for (let i = 0; i < 50; i += 1) {
+          if (fixture.componentInstance['erroreFascicolo']()) break;
+          await new Promise((r) => setTimeout(r, 10));
+        }
+        await stabilizza();
+        expect(
+          fixture.nativeElement.querySelector(
+            'dialog .form-feedback.is-error[role="alert"]',
+          )?.textContent,
+        ).toContain('non è stato creato');
+      });
+    });
+
+    describe('sospendere l’accesso ai contenuti', () => {
+      const comando = () =>
+        [...fixture.nativeElement.querySelectorAll('button')].find(
+          (b: HTMLButtonElement) =>
+            /(Sospendi|Riattiva) l'accesso/.test(b.textContent ?? ''),
+        ) as HTMLButtonElement;
+      const URL_SOSP = `${environment.API_URL}/admin/users/u1/sospensione`;
+
+      it('chiede un motivo, e dopo lo stato si vede in tabella e nella scheda', async () => {
+        await rispondi(pagina([utente()]));
+        await apri();
+        expect(comando().disabled).toBe(true);
+
+        fixture.componentInstance['form'].controls.motivoSospensione.setValue(
+          'Ha aperto 104 lezioni in quattro giorni',
+        );
+        await stabilizza();
+        comando().click();
+        const req = http.expectOne(URL_SOSP);
+        expect(req.request.body).toEqual({
+          sospeso: true,
+          motivo: 'Ha aperto 104 lezioni in quattro giorni',
+        });
+        req.flush(utente({ contenutiSospesiAt: '2026-12-24T10:00:00.000Z' }));
+        await stabilizza();
+
+        expect(
+          fixture.nativeElement.querySelector('tbody .admin-stato')?.textContent,
+        ).toContain('Sospeso');
+        expect(comando().textContent).toContain('Riattiva');
+      });
+
+      it('⚠️ se non riesce lo dice dentro la scheda, non dietro il fondale', async () => {
+        await rispondi(pagina([utente()]));
+        await apri();
+        fixture.componentInstance['form'].controls.motivoSospensione.setValue(
+          'prova',
+        );
+        await stabilizza();
+        comando().click();
+        http
+          .expectOne(URL_SOSP)
+          .flush('x', { status: 500, statusText: 'Server Error' });
+        await stabilizza();
+        const errore = fixture.nativeElement.querySelector(
+          'dialog .form-feedback.is-error[role="alert"]',
+        );
+        expect(errore?.textContent).toContain('non è riuscita');
       });
     });
 

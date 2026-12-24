@@ -109,7 +109,7 @@ export class AdminDocumentsComponent {
       [Validators.required, Validators.minLength(3), Validators.maxLength(2000)],
     ],
     category: ['PT4_FILTER' as DocumentCategory, Validators.required],
-    visibility: ['PESCE_ROSSO' as DocumentVisibility, Validators.required],
+    visibility: ['SQUALO' as DocumentVisibility, Validators.required],
   });
 
   /**
@@ -203,7 +203,7 @@ export class AdminDocumentsComponent {
   protected creaNuovo(): void {
     this.editingId.set(null);
     this.selectedFile.set(null);
-    this.form.reset({ category: 'PT4_FILTER', visibility: 'PESCE_ROSSO' });
+    this.form.reset({ category: 'PT4_FILTER', visibility: 'SQUALO' });
     this.error.set(null);
     this.feedback.set(null);
     this.baseline.set(JSON.stringify(this.form.getRawValue()));
@@ -219,7 +219,8 @@ export class AdminDocumentsComponent {
       title: doc.title,
       description: doc.description,
       category: doc.category,
-      visibility: doc.visibility,
+      // Un documento caricato quando i piani erano due vale «Abbonati».
+      visibility: doc.visibility === 'PESCE_ROSSO' ? 'SQUALO' : doc.visibility,
     });
     // ⚠️ La baseline si scrive DOPO il patch, o la modale nasce già sporca e
     // il primo Escape chiede conferma senza che nessuno abbia digitato nulla.
@@ -232,7 +233,7 @@ export class AdminDocumentsComponent {
     this.confermaElimina.set(false);
     this.editingId.set(null);
     this.selectedFile.set(null);
-    this.form.reset({ category: 'PT4_FILTER', visibility: 'PESCE_ROSSO' });
+    this.form.reset({ category: 'PT4_FILTER', visibility: 'SQUALO' });
     this.error.set(null);
   }
 

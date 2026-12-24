@@ -209,7 +209,8 @@ describe('AdminStakingsComponent', () => {
       // le celle sono alte uguali, quindi basta la base: niente modificatore
       const rigaCampi = document.querySelector('.admin-panel__row') as HTMLElement;
       expect(rigaCampi.classList).not.toContain('admin-panel__row--in-alto');
-      expect(getComputedStyle(rigaCampi).alignItems).toBe('flex-end');
+      // Chrome 158 serializza `flex-end` come `flow-end`.
+      expect(getComputedStyle(rigaCampi).alignItems).toMatch(/^(flex|flow)-end$/);
       // l'aiuto pende SOTTO il suo campo…
       const aiuto = rect('#stk-causale-aiuto');
       expect(aiuto.top).toBeGreaterThan(rect('#stk-causale').bottom);

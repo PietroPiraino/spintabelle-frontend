@@ -63,11 +63,11 @@ export class LiveComponent {
     },
     {
       q: 'Se non posso esserci, la sessione resta disponibile?',
-      a: "Sì, quando la sessione viene registrata: la registrazione viene poi pubblicata come lezione nel catalogo, gated per lo stesso livello della live. Chi entra in una sessione registrata vede un avviso e deve dare il proprio consenso prima di partecipare.",
+      a: "Sì, quando la sessione viene registrata: la registrazione viene poi pubblicata come lezione nel catalogo, per gli abbonati. Chi entra in una sessione registrata vede un avviso e deve dare il proprio consenso prima di partecipare.",
     },
     {
       q: 'Chi può partecipare?',
-      a: "Le sessioni sono riservate agli abbonati, e il livello di gioco trattato determina quale piano serve. L'elenco delle sessioni in programma è visibile a tutti gli iscritti: la registrazione al sito è gratuita.",
+      a: "Tutti gli abbonati: l'abbonamento è uno solo e comprende ogni sessione. L'elenco delle sessioni in programma è visibile a tutti gli iscritti: la registrazione al sito è gratuita.",
     },
   ];
 

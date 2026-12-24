@@ -83,6 +83,9 @@
                     @if (!user.verified) {
                       <span class="badge badge--premium">Da verificare</span>
                     }
+                    @if (user.contenutiSospesiAt) {
+                      <span class="admin-stato" data-tono="allarme">Sospeso</span>
+                    }
                     @if (sonoIo(user)) {
                       <span class="badge badge--tag">Tu</span>
                     }
@@ -263,8 +266,8 @@
             </button>
           </div>
           <p class="admin-nota">
-            Pesce Rosso e Squalo non si assegnano da qui: servono anche una data
-            di scadenza e una riga nello storico. Usa «Concedi abbonamento» più
+            Gli abbonamenti non si assegnano da qui: servono anche una data di
+            scadenza e una riga nello storico. Usa «Concedi abbonamento» più
             sotto.
           </p>
         </div>
@@ -336,14 +339,6 @@
         <summary class="admin-modale__sum">Concedi abbonamento</summary>
         <div class="admin-modale__corpo">
           <div class="row admin-panel__row">
-            <div class="field" style="margin: 0">
-              <label for="mod-tier">Piano</label>
-              <select id="mod-tier" class="input" formControlName="concediTier">
-                @for (t of tiers; track t) {
-                  <option [value]="t">{{ etichetteRuolo[t] }}</option>
-                }
-              </select>
-            </div>
             <div class="field" style="margin: 0">
               <label for="mod-concdata">Scade il</label>
               <input
@@ -867,6 +862,86 @@
                 </li>
               }
             </ul>
+          }
+        </div>
+      </details>
+
+      <!-- ── Fascicolo ─────────────────────────────────────────────────── -->
+      <details class="admin-modale__sez">
+        <summary class="admin-modale__sum">Fascicolo</summary>
+        <div class="admin-modale__corpo">
+          <p class="admin-nota">
+            Un PDF con le condizioni d'uso accettate, le richieste oltre il limite, le
+            lezioni aperte e i documenti scaricati. Serve se devi contestare una copia:
+            scaricalo subito, perché cancellando l'account questi dati spariscono.
+          </p>
+          <div class="row admin-panel__actions">
+            <button
+              type="button"
+              class="btn btn--ghost btn--sm"
+              [attr.aria-disabled]="scaricando() ? 'true' : null"
+              (click)="scaricaFascicolo(u)"
+            >
+              {{ scaricando() ? 'Preparo il PDF…' : 'Scarica il fascicolo' }}
+            </button>
+          </div>
+          @if (erroreFascicolo(); as e) {
+            <div class="form-feedback is-error" role="alert">{{ e }}</div>
+          }
+          <p class="admin-nota">
+            Contiene dati personali: tienilo fuori dalle chat e cancellalo quando la
+            questione è chiusa. Lo scaricamento resta nel log.
+          </p>
+        </div>
+      </details>
+
+      <!-- ── Sospensione ───────────────────────────────────────────────── -->
+      <details class="admin-modale__sez admin-modale__sez--rischio">
+        <summary class="admin-modale__sum">
+          {{ u.contenutiSospesiAt ? 'Riattiva' : 'Sospendi' }} l'accesso ai contenuti
+        </summary>
+        <div class="admin-modale__corpo">
+          @if (u.contenutiSospesiAt) {
+            <p class="admin-nota">
+              Sospeso dal {{ u.contenutiSospesiAt | date: 'dd MMM yyyy, HH:mm' }}: non
+              apre lezioni, non scarica documenti e non entra nelle live.
+            </p>
+          } @else {
+            <p class="admin-nota">
+              Blocca lezioni, documenti e live da subito. Piano, scadenza e punti
+              restano come sono. Un video già aperto continua fino alla scadenza del
+              suo link.
+            </p>
+          }
+          <div class="field">
+            <label for="mod-sosp">Motivo</label>
+            <input
+              id="mod-sosp"
+              type="text"
+              class="input"
+              formControlName="motivoSospensione"
+              maxlength="500"
+              aria-describedby="mod-sosp-aiuto"
+            />
+          </div>
+          <p id="mod-sosp-aiuto" class="admin-nota">
+            Resta nel log e l'iscritto può chiederlo con l'export dei suoi dati. Il sito
+            non gli scrive: avvisalo tu.
+          </p>
+          <div class="row admin-panel__actions">
+            <button
+              type="button"
+              class="btn btn--sm"
+              [class.btn--danger]="!u.contenutiSospesiAt"
+              [class.btn--primary]="u.contenutiSospesiAt"
+              [disabled]="sonoIo(u) || salvando() || !motivoSospensioneValido()"
+              (click)="cambiaSospensione(u)"
+            >
+              {{ u.contenutiSospesiAt ? "Riattiva l'accesso" : "Sospendi l'accesso" }}
+            </button>
+          </div>
+          @if (erroreSospensione(); as e) {
+            <div class="form-feedback is-error" role="alert">{{ e }}</div>
           }
         </div>
       </details>

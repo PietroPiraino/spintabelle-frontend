@@ -20,9 +20,12 @@ import type {
   RemoteParticipant,
   Track,
 } from 'livekit-client';
+import { AuthService } from '../../core/services/auth.service';
 import { LiveService } from '../../core/services/live.service';
 import { LIVEKIT_LOADER } from '../../shared/sdk/livekit-loader';
 import { apiErrorMessage } from '../../core/utils/http-error';
+import { CondizioniAccettaComponent } from '../../shared/ui/condizioni/condizioni-accetta.component';
+import { DivietoCopiaComponent } from '../../shared/ui/condizioni/divieto-copia.component';
 import { IconComponent } from '../../shared/ui/icon/icon.component';
 import { ToastService } from '../../shared/ui/toast/toast.service';
 
@@ -32,7 +35,8 @@ type RoomState =
   | 'denied'
   | 'error'
   | 'ended'
-  | 'consent';
+  | 'consent'
+  | 'condizioni';
 interface ChatMessage {
   from: string;
   text: string;
@@ -62,7 +66,12 @@ interface RosterEntry {
  */
 @Component({
   selector: 'app-live-room',
-  imports: [RouterLink, IconComponent],
+  imports: [
+    RouterLink,
+    IconComponent,
+    CondizioniAccettaComponent,
+    DivietoCopiaComponent,
+  ],
   templateUrl: './live-room.component.html',
   styleUrl: './live-room.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -70,6 +79,7 @@ interface RosterEntry {
 export class LiveRoomComponent implements OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly auth = inject(AuthService);
   private readonly liveApi = inject(LiveService);
   private readonly loadLiveKit = inject(LIVEKIT_LOADER);
   private readonly toast = inject(ToastService);
@@ -225,6 +235,13 @@ export class LiveRoomComponent implements OnDestroy {
   private async init(id: string): Promise<void> {
     if (!id) {
       this.fail('Sessione non valida.');
+      return;
+    }
+    // ⚠️ Prima e a parte dal consenso alla registrazione: là si acconsente a
+    // usare la propria voce e la propria immagine, qui si accetta un contratto.
+    // Un clic solo per tutt'e due non varrebbe per nessuna.
+    if (this.auth.condizioniDaAccettare()) {
+      this.state.set('condizioni');
       return;
     }
     try {
@@ -390,6 +407,12 @@ export class LiveRoomComponent implements OnDestroy {
       if (status === 403 && body?.code === 'CONSENT_REQUIRED') {
         if (body.consentText) this.consentText.set(body.consentText);
         this.state.set('consent');
+        return;
+      }
+      // Accesso sospeso: «riservata agli abbonati» sarebbe falso, chi legge un
+      // abbonamento ce l'ha.
+      if (status === 403 && body?.code === 'SOSPESO') {
+        this.fail(apiErrorMessage(err, 'Il tuo accesso ai contenuti è sospeso.'));
         return;
       }
       if (status === 403) {
@@ -1091,6 +1114,12 @@ export class LiveRoomComponent implements OnDestroy {
       !!navigator.mediaDevices &&
       typeof navigator.mediaDevices.getDisplayMedia === 'function'
     );
+  }
+
+  /** Condizioni d'uso accettate → si riparte dall'ingresso. */
+  protected condizioniAccettate(): void {
+    this.state.set('connecting');
+    void this.init(this.id());
   }
 
   /** L'utente accetta il consenso alla registrazione → riprova l'ingresso. */

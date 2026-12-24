@@ -238,6 +238,19 @@
             </button>
             <a routerLink="/live" class="btn btn--ghost">Annulla</a>
           </div>
+          <p class="live-room__divieto">
+            La registrazione la fa solo la scuola. Tu non puoi registrare la live,
+            copiarla o condividerla: è solo per il tuo studio.
+          </p>
+        </div>
+      }
+      @case ('condizioni') {
+        <div class="live-room__condizioni">
+          <h2>Prima di entrare</h2>
+          <app-condizioni-accetta
+            azione="Accetta ed entra"
+            (fatto)="condizioniAccettate()"
+          />
         </div>
       }
     }
@@ -597,6 +610,10 @@
         </div>
       </div>
     </div>
+
+    @if (state() === 'connected') {
+      <app-divieto-copia class="live-room__divieto" />
+    }
 
     <!-- contenitore nascosto per gli elementi <audio> dei track remoti -->
     <div #audioSink aria-hidden="true" style="display: none"></div>

@@ -12,6 +12,7 @@ import {
   tap,
 } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { CONDIZIONI_VERSIONE } from '../condizioni.constants';
 import { AuthResponse, RegisterPayload, User } from '../models/api.models';
 import { roleSatisfies } from '../models/roles';
 
@@ -73,6 +74,19 @@ export class AuthService {
     () => this.user()?.nickname ?? this.user()?.email ?? '',
   );
 
+  /**
+   * Deve ancora accettare le condizioni d'uso correnti, prima di acquistare o di
+   * aprire un contenuto. ⚠️ Stessa eccezione del server: l'amministratore no.
+   */
+  readonly condizioniDaAccettare = computed(() => {
+    const u = this.user();
+    return (
+      u !== null &&
+      u.role !== 'ADMIN' &&
+      u.condizioniUsoVersione !== CONDIZIONI_VERSIONE
+    );
+  });
+
   private refreshInFlight$: Observable<string> | null = null;
 
   getToken(): string | null {
@@ -116,6 +130,25 @@ export class AuthService {
       .pipe(
         tap((res) => this.token.set(res.accessToken)),
         switchMap(() => this.loadMe()),
+      );
+  }
+
+  /**
+   * Registra l'accettazione delle condizioni d'uso, se serve ancora. Va messa
+   * davanti all'operazione con uno `switchMap`: a chi le ha già accettate non
+   * costa una chiamata.
+   */
+  accettaCondizioni(): Observable<void> {
+    if (!this.condizioniDaAccettare()) return of(undefined);
+    return this.http
+      .post(`${API}/account/condizioni-uso`, { versione: CONDIZIONI_VERSIONE })
+      .pipe(
+        tap(() =>
+          this.user.update((u) =>
+            u ? { ...u, condizioniUsoVersione: CONDIZIONI_VERSIONE } : u,
+          ),
+        ),
+        map(() => undefined),
       );
   }
 

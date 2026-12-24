@@ -20,6 +20,9 @@ import { AuthService } from '../../core/services/auth.service';
 import { DocumentsService } from '../../core/services/documents.service';
 import { SeoService } from '../../core/services/seo.service';
 import { apiErrorMessage } from '../../core/utils/http-error';
+import { CondizioniAccettaComponent } from '../../shared/ui/condizioni/condizioni-accetta.component';
+import { DivietoCopiaComponent } from '../../shared/ui/condizioni/divieto-copia.component';
+import { ModalComponent } from '../../shared/ui/modal/modal.component';
 import { HeroCardsComponent } from '../../shared/ui/hero-cards/hero-cards.component';
 
 /** Filtro categoria: tutte o una specifica. */
@@ -40,7 +43,14 @@ const CATEGORY_LABELS: Record<DocumentCategory, string> = {
 
 @Component({
   selector: 'app-docs',
-  imports: [DatePipe, RouterLink, HeroCardsComponent],
+  imports: [
+    DatePipe,
+    RouterLink,
+    HeroCardsComponent,
+    ModalComponent,
+    CondizioniAccettaComponent,
+    DivietoCopiaComponent,
+  ],
   templateUrl: './docs.component.html',
   styleUrl: './docs.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -100,6 +110,14 @@ export class DocsComponent {
   /** id del documento il cui link è in preparazione (spinner sul bottone). */
   protected readonly downloadingId = signal<string | null>(null);
   protected readonly downloadError = signal<string | null>(null);
+  /** Documento che aspetta l'accettazione delle condizioni d'uso. */
+  protected readonly daAccettare = signal<DocumentResource | null>(null);
+
+  protected dopoCondizioni(): void {
+    const doc = this.daAccettare();
+    this.daAccettare.set(null);
+    if (doc) this.download(doc);
+  }
 
   protected readonly searchTerm = signal('');
   protected readonly categoryFilter = signal<CategoryFilter>('all');
@@ -264,6 +282,10 @@ export class DocsComponent {
    */
   protected download(doc: DocumentResource): void {
     if (doc.locked || this.downloadingId()) return;
+    if (this.auth.condizioniDaAccettare()) {
+      this.daAccettare.set(doc);
+      return;
+    }
     this.downloadingId.set(doc.id);
     this.downloadError.set(null);
     this.docsApi.downloadUrl(doc.id).subscribe({

@@ -2,6 +2,7 @@ import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
+import { CONDIZIONI_VERSIONE } from '../../../core/condizioni.constants';
 import { AuthService } from '../../../core/services/auth.service';
 import { RegisterComponent } from './register.component';
 
@@ -10,19 +11,29 @@ describe('RegisterComponent — la destinazione dopo il primo accesso', () => {
   let el: HTMLElement;
 
   beforeEach(async () => {
+    inviati = [];
     await TestBed.configureTestingModule({
       imports: [RegisterComponent],
       providers: [
         provideZonelessChangeDetection(),
         provideRouter([]),
-        { provide: AuthService, useValue: { register: () => of({}) } },
+        { provide: AuthService, useValue: { register: (p: unknown) => (inviati.push(p), of({})) } },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(RegisterComponent);
     el = fixture.nativeElement as HTMLElement;
   });
 
-  async function registra(): Promise<void> {
+  let inviati: unknown[] = [];
+
+  const casella = (nome: string) =>
+    el.querySelector<HTMLInputElement>(`input[formControlName="${nome}"]`)!;
+  function spunta(nome: string): void {
+    casella(nome).checked = true;
+    casella(nome).dispatchEvent(new Event('change'));
+  }
+
+  async function registra(conCondizioni = true): Promise<void> {
     const scrivi = (id: string, v: string) => {
       const i = el.querySelector<HTMLInputElement>(`#${id}`)!;
       i.value = v;
@@ -32,9 +43,8 @@ describe('RegisterComponent — la destinazione dopo il primo accesso', () => {
     scrivi('email', 'nuovo@bff.local');
     scrivi('password', 'password123');
     scrivi('confirm', 'password123');
-    const privacy = el.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
-    privacy.checked = true;
-    privacy.dispatchEvent(new Event('change'));
+    spunta('privacy');
+    if (conCondizioni) spunta('condizioni');
     el.querySelector('form')!.dispatchEvent(new Event('submit'));
     fixture.detectChanges();
     await fixture.whenStable();
@@ -61,6 +71,19 @@ describe('RegisterComponent — la destinazione dopo il primo accesso', () => {
     expect(accedi?.getAttribute('href')).toBe('/login');
     await registra();
     expect(vaiAllAccesso()?.getAttribute('href')).toBe('/login');
+  });
+
+  it('⚠️ le condizioni d’uso: mai spuntate in partenza, obbligatorie, e parte la versione letta', async () => {
+    fixture.detectChanges();
+    expect(casella('condizioni').checked).toBe(false);
+    await registra(false);
+    expect(inviati.length).toBe(0);
+    expect(el.textContent).toContain('Devi accettare le condizioni');
+
+    await registra();
+    expect(inviati).toEqual([
+      jasmine.objectContaining({ condizioniVersione: CONDIZIONI_VERSIONE }),
+    ]);
   });
 
   it('una destinazione ostile non arriva al link dell’accesso', async () => {

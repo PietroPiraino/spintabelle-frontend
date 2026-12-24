@@ -4,6 +4,12 @@ import { HttpErrorResponse } from '@angular/common/http';
 export function apiErrorMessage(err: unknown, fallback: string): string {
   if (err instanceof HttpErrorResponse) {
     if (err.status === 429) {
+      // Due 429 diversi: il limite di aperture dell'archivio dice quando si
+      // sblocca la prossima, e va letto per intero; quello generico di Nest è
+      // una frase in inglese che all'utente non dice niente.
+      if (err.error?.code === 'LIMITE' && typeof err.error.message === 'string') {
+        return err.error.message;
+      }
       return 'Troppi tentativi: riprova tra qualche minuto.';
     }
     if (err.status === 0) {

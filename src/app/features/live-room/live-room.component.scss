@@ -65,6 +65,26 @@
     margin-top: 0.5rem;
   }
 
+  // Sotto il consenso e in fondo alla sala. Il filetto lo stacca dal consenso
+  // alla registrazione: sono due cose diverse.
+  &__divieto {
+    margin-top: 1rem;
+    padding-top: 0.8rem;
+    border-top: 1px solid var(--line);
+    font-size: 0.85rem;
+    color: var(--text-muted);
+  }
+
+  &__condizioni {
+    max-width: 34rem;
+    margin: 2rem auto;
+
+    h2 {
+      margin-bottom: 0.9rem;
+      font-size: 1.4rem;
+    }
+  }
+
   &__count {
     display: inline-flex;
     align-items: center;

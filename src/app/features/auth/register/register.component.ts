@@ -14,6 +14,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { CONDIZIONI_VERSIONE } from '../../../core/condizioni.constants';
 import { AuthService } from '../../../core/services/auth.service';
 import { apiErrorMessage } from '../../../core/utils/http-error';
 import { safeRedirect } from '../../../core/utils/safe-redirect';
@@ -77,6 +78,7 @@ export class RegisterComponent {
       password: ['', [Validators.required, Validators.minLength(8)]],
       confirm: ['', [Validators.required]],
       privacy: [false, [Validators.requiredTrue]],
+      condizioni: [false, [Validators.requiredTrue]],
     },
     { validators: passwordsMatch },
   );
@@ -90,7 +92,14 @@ export class RegisterComponent {
     this.error.set(null);
 
     const { email, nickname, password } = this.form.getRawValue();
-    this.auth.register({ email, nickname, password }).subscribe({
+    this.auth
+      .register({
+        email,
+        nickname,
+        password,
+        condizioniVersione: CONDIZIONI_VERSIONE,
+      })
+      .subscribe({
       next: () => this.sentTo.set(email),
       error: (err: unknown) => {
         this.loading.set(false);

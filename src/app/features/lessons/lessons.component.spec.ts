@@ -8,6 +8,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { environment } from '../../../environments/environment';
 import { Lesson, Paginated } from '../../core/models/api.models';
+import { CONDIZIONI_VERSIONE } from '../../core/condizioni.constants';
 import { AuthService } from '../../core/services/auth.service';
 import { LessonsComponent } from './lessons.component';
 
@@ -67,6 +68,7 @@ describe('LessonsComponent (lista paginata, filtri server-side)', () => {
       email: 'test@bestfishforever.it',
       role: 'USER',
       verified: true,
+      condizioniUsoVersione: CONDIZIONI_VERSIONE,
     });
     fixture.detectChanges(); // fa girare l'effect
 
@@ -268,7 +270,7 @@ describe('LessonsComponent (lista paginata, filtri server-side)', () => {
     http
       .expectOne(isList)
       .flush(
-        pageOf([lessonOf('l1', { bunnyEmbedUrl: 'https://iframe.mediadelivery.net/embed/1/g' })], 1, 1),
+        pageOf([lessonOf('l1')], 1, 1),
       );
     await fixture.whenStable();
     fixture.detectChanges();
@@ -279,48 +281,147 @@ describe('LessonsComponent (lista paginata, filtri server-side)', () => {
     expect(el.querySelector('.lesson-card__poster')).not.toBeNull();
   });
 
-  it('il clic monta il player e registra l\'apertura (fire-and-forget)', async () => {
-    http
-      .expectOne(isList)
-      .flush(
-        pageOf([lessonOf('l1', { bunnyEmbedUrl: 'https://iframe.mediadelivery.net/embed/1/g' })], 1, 1),
-      );
+  const PLAY = `${API}/lessons/l1/play`;
+  const URL_VIDEO = 'https://iframe.mediadelivery.net/embed/1/g?token=t';
+
+  /** Pagina con una lezione sola, e il clic sul suo poster. */
+  async function apri(): Promise<HTMLElement> {
+    http.expectOne(isList).flush(pageOf([lessonOf('l1')], 1, 1));
     await fixture.whenStable();
     fixture.detectChanges();
-
     const el = fixture.nativeElement as HTMLElement;
     el.querySelector<HTMLButtonElement>('.lesson-card__poster')!.click();
     await fixture.whenStable();
     fixture.detectChanges();
+    return el;
+  }
 
-    expect(el.querySelector('app-bunny-player')).not.toBeNull();
-    const req = http.expectOne(`${API}/lessons/l1/view`);
+  it('⚠️ il clic chiede il link, e il player nasce solo quando arriva', async () => {
+    const el = await apri();
+    expect(el.querySelector('iframe')).toBeNull();
+    // Il doppio clic non chiede il link due volte: `expectOne` lo pretende.
+    el.querySelector<HTMLButtonElement>('.lesson-card__poster')!.click();
+
+    const req = http.expectOne(PLAY);
     expect(req.request.method).toBe('POST');
-    // il badge "già visto" compare subito, senza aspettare la risposta
+    req.flush({ bunnyEmbedUrl: URL_VIDEO });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(el.querySelector<HTMLIFrameElement>('iframe')!.src).toBe(URL_VIDEO);
     expect(el.textContent).toContain('Vista');
-    req.flush({ ok: true });
   });
 
-  it("se il tracking fallisce, la visione non ne risente e l'errore non si vede", async () => {
+  it('⚠️ oltre il limite la card dice quando si sblocca la prossima', async () => {
+    const el = await apri();
+    const message =
+      'Hai aperto 10 lezioni nuove nelle ultime 24 ore. La prossima si sblocca il 16 gennaio alle 13:00.';
     http
-      .expectOne(isList)
+      .expectOne(PLAY)
       .flush(
-        pageOf([lessonOf('l1', { bunnyEmbedUrl: 'https://iframe.mediadelivery.net/embed/1/g' })], 1, 1),
+        { statusCode: 429, message, code: 'LIMITE' },
+        { status: 429, statusText: 'Too Many Requests' },
       );
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('iframe')).toBeNull();
+    expect(el.querySelector('.lesson-card__errore')!.textContent).toContain(
+      '16 gennaio alle 13:00',
+    );
+    // Non è stata vista, e si può riprovare.
+    expect(el.textContent).not.toContain('Vista');
     el.querySelector<HTMLButtonElement>('.lesson-card__poster')!.click();
+    http.expectOne(PLAY).flush({ bunnyEmbedUrl: URL_VIDEO });
     await fixture.whenStable();
+    fixture.detectChanges();
+    expect(el.querySelector('.lesson-card__errore')).toBeNull();
+    expect(el.querySelector('iframe')).not.toBeNull();
+  });
+
+  describe('condizioni d’uso ancora da accettare', () => {
+    const bottone = (el: HTMLElement, testo: string) =>
+      Array.from(el.querySelectorAll<HTMLButtonElement>('dialog button')).find(
+        (b) => b.textContent?.includes(testo),
+      )!;
+    beforeEach(() =>
+      TestBed.inject(AuthService).user.update((u) => ({
+        ...u!,
+        condizioniUsoVersione: null,
+      })),
+    );
+
+    it('⚠️ il clic chiede di accettarle: né video né richiesta del link', async () => {
+      const el = await apri();
+      http.expectNone(PLAY);
+      expect(el.querySelector('iframe')).toBeNull();
+      const testo = el.querySelector('dialog')!.textContent!;
+      expect(testo).toMatch(/vietato registrarli, copiarli, condividerli/);
+      // La casella nasce vuota, e senza spunta il bottone non fa niente.
+      const casella = el.querySelector<HTMLInputElement>('dialog input')!;
+      expect(casella.checked).toBe(false);
+      bottone(el, 'Accetta e guarda').click();
+      http.expectNone(`${API}/account/condizioni-uso`);
+    });
+
+    it('accettate, il video si apre da solo e il divieto resta sotto', async () => {
+      const el = await apri();
+      el.querySelector<HTMLInputElement>('dialog input')!.click();
+      await fixture.whenStable();
+      bottone(el, 'Accetta e guarda').click();
+      const req = http.expectOne(`${API}/account/condizioni-uso`);
+      expect(req.request.body).toEqual({ versione: CONDIZIONI_VERSIONE });
+      req.flush({});
+      http.expectOne(PLAY).flush({ bunnyEmbedUrl: URL_VIDEO });
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(el.querySelector('dialog')).toBeNull();
+      expect(el.querySelector('iframe')).not.toBeNull();
+      expect(el.querySelector('app-divieto-copia')!.textContent).toContain(
+        'vietato registrare, copiare o condividere',
+      );
+    });
+
+    it('⚠️ se il salvataggio fallisce si resta lì, con l’errore: niente video', async () => {
+      const el = await apri();
+      el.querySelector<HTMLInputElement>('dialog input')!.click();
+      await fixture.whenStable();
+      bottone(el, 'Accetta e guarda').click();
+      http
+        .expectOne(`${API}/account/condizioni-uso`)
+        .flush('x', { status: 500, statusText: 'Server Error' });
+      await fixture.whenStable();
+      fixture.detectChanges();
+      http.expectNone(PLAY);
+      expect(
+        el.querySelector('dialog .form-feedback.is-error')!.textContent,
+      ).toContain('non è stata salvata');
+    });
+  });
+
+  it('se se ne chiede un’altra prima della risposta, vince l’ultima', async () => {
     http
-      .expectOne(`${API}/lessons/l1/view`)
-      .flush('boom', { status: 500, statusText: 'Server Error' });
+      .expectOne(isList)
+      .flush(pageOf([lessonOf('l1'), lessonOf('l2')], 1, 2));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const [primo, secondo] = Array.from(
+      el.querySelectorAll<HTMLButtonElement>('.lesson-card__poster'),
+    );
+    primo.click();
+    secondo.click();
+    const lenta = http.expectOne(PLAY);
+    http
+      .expectOne(`${API}/lessons/l2/play`)
+      .flush({ bunnyEmbedUrl: 'https://iframe.mediadelivery.net/embed/1/due' });
+    lenta.flush({ bunnyEmbedUrl: URL_VIDEO });
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(el.querySelector('app-bunny-player')).not.toBeNull();
-    expect(el.textContent).not.toContain('non riuscito');
+    const iframe = el.querySelectorAll('iframe');
+    expect(iframe.length).toBe(1);
+    expect(iframe[0].src).toContain('/due');
   });
 });
 
@@ -355,6 +456,7 @@ describe('LessonsComponent — evidenza, chip dei filtri, taglio dei tag', () =>
       email: 'test@bestfishforever.it',
       role: 'USER',
       verified: true,
+      condizioniUsoVersione: CONDIZIONI_VERSIONE,
     });
     fixture.detectChanges();
     http.expectOne(`${API}/lessons/tags`).flush(['icm', '3bet']);
@@ -434,9 +536,7 @@ describe('LessonsComponent — evidenza, chip dei filtri, taglio dei tag', () =>
     http.expectOne(isList).flush(
       pageOf(
         [
-          lessonOf('l1', {
-            bunnyEmbedUrl: 'https://iframe.mediadelivery.net/embed/1/g',
-          }),
+          lessonOf('l1'),
           lessonOf('l2'),
         ],
         1,
@@ -451,11 +551,13 @@ describe('LessonsComponent — evidenza, chip dei filtri, taglio dei tag', () =>
     expect(hero.querySelector('iframe')).toBeNull();
 
     hero.querySelector<HTMLButtonElement>('.lesson-card__poster')!.click();
+    http
+      .expectOne(`${API}/lessons/l1/play`)
+      .flush({ bunnyEmbedUrl: 'https://iframe.mediadelivery.net/embed/1/g' });
     await fixture.whenStable();
     fixture.detectChanges();
 
     expect(hero.querySelector('app-bunny-player')).not.toBeNull();
-    http.expectOne(`${API}/lessons/l1/view`).flush({ ok: true });
   });
 
   it("⚠️ il ritardo dell'animazione resta relativo al BATCH, non all'indice di griglia", async () => {
@@ -566,6 +668,7 @@ describe('LessonsComponent — fila degli argomenti, adattiva', () => {
       email: 'test@bestfishforever.it',
       role: 'USER',
       verified: true,
+      condizioniUsoVersione: CONDIZIONI_VERSIONE,
     });
     fixture.detectChanges();
     http.expectOne(`${API}/lessons/tags`).flush(tags);
@@ -669,6 +772,7 @@ describe('LessonsComponent — categorie', () => {
       email: 'test@bestfishforever.it',
       role: 'USER',
       verified: true,
+      condizioniUsoVersione: CONDIZIONI_VERSIONE,
     });
     fixture.detectChanges();
     http.expectOne(isTags).flush(['icm', '3bet']);

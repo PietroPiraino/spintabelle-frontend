@@ -49,6 +49,8 @@ export interface User {
    * personale. Assente da un backend più vecchio.
    */
   createdAt?: string | null;
+  /** Versione delle condizioni d'uso accettata; `null` = mai. */
+  condizioniUsoVersione?: string | null;
 }
 
 // ----- Area personale: il registro di staking del giocatore (GET /stakings/mio) -----
@@ -161,6 +163,8 @@ export interface RegisterPayload {
   email: string;
   password: string;
   nickname: string;
+  /** Versione delle condizioni d'uso accettata nel form. */
+  condizioniVersione: string;
 }
 
 /** Tier minimo per vedere il video: USER = anteprima gratis, poi i due tier. */
@@ -222,7 +226,7 @@ export interface Lesson {
   visibility: LessonVisibility;
   /** livello stakes (Low/High) della lezione */
   stakes?: LessonStakes;
-  /** true se il ruolo corrente non sblocca il video (bunnyEmbedUrl assente) */
+  /** true se il ruolo corrente non sblocca il video */
   locked: boolean;
   bunnyEmbedUrl?: string;
   /** copertina del video (thumbnail.jpg sul CDN Bunny), referer-gated */
@@ -307,11 +311,12 @@ export interface AdminUser {
   points?: number;
   lastActiveAt?: string;
   createdAt?: string;
+  /** Da quando l'accesso ai contenuti è sospeso; assente = attivo. */
+  contenutiSospesiAt?: string;
 }
 
 // ----- Abbonamenti -----
 
-/** I due tier acquistabili (sottoinsieme di Role). */
 /**
  * Una sala su cui l'iscritto ha un identificativo vivo — la colonna «Sale»
  * dell'elenco. ⚠️ Ci sono solo le righe che rivendicano davvero un username
@@ -431,6 +436,11 @@ export type ElencoStakings = Paginated<StakingRow> & {
   totali: StakingTotali;
 };
 
+/**
+ * I tier di abbonamento, venduti oggi o in passato. ⚠️ In vendita c'è il solo
+ * Squalo (`TIER_IN_VENDITA` nel backend): Pesce Rosso resta perché sta su
+ * richieste, codici sconto e abbonati di prima.
+ */
 export type SubscriptionTier = 'PESCE_ROSSO' | 'SQUALO';
 /** 'manuale' = concessione admin (mai selezionabile dall'utente). */
 /**

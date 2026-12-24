@@ -24,6 +24,9 @@ import { LessonsService } from '../../core/services/lessons.service';
 import { SeoService } from '../../core/services/seo.service';
 import { apiErrorMessage } from '../../core/utils/http-error';
 import { HeroCardsComponent } from '../../shared/ui/hero-cards/hero-cards.component';
+import { CondizioniAccettaComponent } from '../../shared/ui/condizioni/condizioni-accetta.component';
+import { DivietoCopiaComponent } from '../../shared/ui/condizioni/divieto-copia.component';
+import { ModalComponent } from '../../shared/ui/modal/modal.component';
 import { frecceRadiogroup } from '../../shared/a11y/radiogroup';
 import { IconComponent } from '../../shared/ui/icon/icon.component';
 import {
@@ -78,6 +81,9 @@ const GIORNI_NUOVA = 14;
     RouterLink,
     HeroCardsComponent,
     IconComponent,
+    ModalComponent,
+    CondizioniAccettaComponent,
+    DivietoCopiaComponent,
     // ⚠️ Serve per il `<ng-template #media>`: il blocco poster/player/bloccata
     // è scritto UNA volta e consumato sia dalla card in evidenza sia da quelle
     // in griglia. È il punto di montaggio dell'iframe Bunny, cioè ciò su cui
@@ -189,8 +195,20 @@ export class LessonsComponent {
   /** tag selezionati: una lezione passa solo se li contiene TUTTI (logica AND) */
   protected readonly selectedTags = signal<string[]>([]);
   protected readonly stakesFilter = signal<StakesFilter>('all');
-  /** id della lezione con il player aperto (click-to-play) */
-  protected readonly playingId = signal<string | null>(null);
+  /**
+   * La lezione col player aperto e il suo link, arrivato dopo il clic.
+   * ⚠️ È uno solo: aprirne un'altra smonta il player precedente.
+   */
+  protected readonly video = signal<{ id: string; url: string } | null>(null);
+  /** Lezione di cui si sta aspettando il link. */
+  protected readonly aprendo = signal<string | null>(null);
+  /** Perché l'ultima apertura non è riuscita, da mostrare sulla sua card. */
+  protected readonly erroreVideo = signal<{
+    id: string;
+    messaggio: string;
+  } | null>(null);
+  /** Scarta il link di una lezione se nel frattempo se n'è chiesta un'altra. */
+  private playSeq = 0;
   /** Lezioni che l'utente ha già aperto: alimenta il badge "già visto". */
   protected readonly viste = signal<ReadonlySet<string>>(new Set());
   /** Ultimo avanzamento inviato per lezione (throttling): non è stato di UI. */
@@ -646,7 +664,8 @@ export class LessonsComponent {
   }
 
   /**
-   * Monta il player (click-to-load) e registra l'apertura.
+   * Chiede il link della lezione e poi monta il player (click-to-load). A
+   * registrare l'apertura è il server, nella stessa chiamata.
    *
    * ⚠️ Il montaggio DEVE restare qui, dietro il clic: il player scrive in
    * localStorage già al caricamento dell'iframe, e l'esimente dell'art. 122
@@ -654,13 +673,46 @@ export class LessonsComponent {
    * pagina la farebbe cadere. (Il clic **non è consenso** ex art. 7: è la
    * richiesta esplicita del servizio.)
    *
-   * Il tracking è fire-and-forget: un evento accessorio non deve mai far
-   * fallire né ritardare la visione, e l'errore non si mostra all'utente.
+   * ⚠️ Il secondo clic sulla stessa lezione mentre si aspetta non fa niente: il
+   * bottone resta premibile (`aria-disabled` e non `disabled`, o il fuoco
+   * cadrebbe sul body) e due richieste non servono a nessuno.
    */
   protected play(id: string): void {
-    this.playingId.set(id);
-    this.viste.update((set) => new Set(set).add(id));
-    this.lessonsApi.trackView(id).subscribe({ error: () => undefined });
+    if (this.aprendo() === id) return;
+    // Prima le condizioni d'uso, poi il video. ⚠️ Il player si monta comunque da
+    // un clic: quello su «Accetta e guarda».
+    if (this.auth.condizioniDaAccettare()) {
+      this.daAccettare.set(id);
+      return;
+    }
+    const seq = ++this.playSeq;
+    this.aprendo.set(id);
+    this.erroreVideo.set(null);
+    this.lessonsApi.play(id).subscribe({
+      next: ({ bunnyEmbedUrl }) => {
+        this.viste.update((set) => new Set(set).add(id));
+        if (seq !== this.playSeq) return;
+        this.aprendo.set(null);
+        this.video.set({ id, url: bunnyEmbedUrl });
+      },
+      error: (err: unknown) => {
+        if (seq !== this.playSeq) return;
+        this.aprendo.set(null);
+        this.erroreVideo.set({
+          id,
+          messaggio: apiErrorMessage(err, 'Il video non si è aperto. Riprova.'),
+        });
+      },
+    });
+  }
+
+  /** Lezione che aspetta l'accettazione delle condizioni d'uso; null = nessuna. */
+  protected readonly daAccettare = signal<string | null>(null);
+
+  protected dopoCondizioni(): void {
+    const id = this.daAccettare();
+    this.daAccettare.set(null);
+    if (id) this.play(id);
   }
 
   /** true se l'utente ha già aperto questa lezione (badge "già visto"). */

@@ -3,6 +3,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
+import { CONDIZIONI_VERSIONE } from '../../core/condizioni.constants';
+import { AuthService } from '../../core/services/auth.service';
 import { LiveService } from '../../core/services/live.service';
 import { LIVEKIT_LOADER } from '../../shared/sdk/livekit-loader';
 import { LiveRoomComponent } from './live-room.component';
@@ -109,6 +111,65 @@ describe('LiveRoomComponent', () => {
     expect(tok).toHaveBeenCalledWith('sess-1', false);
     expect((fixture.componentInstance as unknown as Probe).state()).toBe('denied');
     expect(loadSpy).not.toHaveBeenCalled();
+  });
+
+  it('⚠️ condizioni d’uso da accettare: si chiedono PRIMA del token e del consenso', async () => {
+    const tok = jasmine.createSpy('getRoomToken').and.returnValue(
+      throwError(() => ({
+        status: 403,
+        error: { code: 'CONSENT_REQUIRED', consentText: 'testo' },
+      })),
+    );
+    configure(tok);
+    const auth = TestBed.inject(AuthService);
+    auth.user.set({
+      id: 'u1',
+      email: 'a@b.it',
+      role: 'SQUALO',
+      verified: true,
+      condizioniUsoVersione: null,
+    });
+    const fixture = create();
+    await flush();
+    fixture.detectChanges();
+    const probe = fixture.componentInstance as unknown as Probe & {
+      condizioniAccettate(): void;
+    };
+    const el = fixture.nativeElement as HTMLElement;
+    expect(probe.state()).toBe('condizioni');
+    expect(tok).not.toHaveBeenCalled();
+    expect(el.textContent).toContain('Accetta ed entra');
+
+    auth.user.update((u) => ({
+      ...u!,
+      condizioniUsoVersione: CONDIZIONI_VERSIONE,
+    }));
+    probe.condizioniAccettate();
+    await flush();
+    fixture.detectChanges();
+    // ⚠️ Accettare le condizioni NON vale come consenso alla registrazione.
+    expect(tok).toHaveBeenCalledWith('sess-1', false);
+    expect(probe.state()).toBe('consent');
+    expect(el.textContent).toContain('Tu non puoi registrare la live');
+  });
+
+  it('accesso sospeso → lo dice, invece di «riservata agli abbonati»', async () => {
+    const tok = jasmine.createSpy('getRoomToken').and.returnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 403,
+            error: { code: 'SOSPESO', message: 'Il tuo accesso è sospeso.' },
+          }),
+      ),
+    );
+    configure(tok);
+    const fixture = create();
+    await flush();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain(
+      'Il tuo accesso è sospeso.',
+    );
   });
 
   it('400 → stato "error" (sessione non on-site)', async () => {

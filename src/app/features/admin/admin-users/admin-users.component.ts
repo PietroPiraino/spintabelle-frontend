@@ -21,7 +21,6 @@ import {
   PokerRoomAdmin,
   Role,
   SubscriptionRequest,
-  SubscriptionTier,
   UserLiveAttendance,
 } from '../../../core/models/api.models';
 import { haScadenza, ROLE_ORDER } from '../../../core/models/roles';
@@ -31,6 +30,10 @@ import { AffiliationsService } from '../../../core/services/affiliations.service
 import { AuthService } from '../../../core/services/auth.service';
 import { PointsService } from '../../../core/services/points.service';
 import { apiErrorMessage } from '../../../core/utils/http-error';
+import {
+  messaggioErroreBlob,
+  scaricaBlob,
+} from '../../../core/utils/scarica-blob';
 import { IconComponent } from '../../../shared/ui/icon/icon.component';
 import { ModalComponent } from '../../../shared/ui/modal/modal.component';
 import { actionLabel } from '../action-labels';
@@ -110,7 +113,6 @@ export class AdminUsersComponent {
     motivo: '',
     scadenza: '',
     avvisa: false,
-    concediTier: 'PESCE_ROSSO' as SubscriptionTier,
     concediData: '',
     concediNota: '',
     concediSostituisci: false,
@@ -125,6 +127,7 @@ export class AdminUsersComponent {
     nickname: '',
     verificato: false,
     codiceSconto: '',
+    motivoSospensione: '',
     // Recupero di un'affiliazione preesistente (vedi `inserisciAffiliazione`).
     affSala: '',
     affUsername: '',
@@ -182,7 +185,6 @@ export class AdminUsersComponent {
   private readonly pagina = signal(1);
 
   protected readonly ruoli: readonly Role[] = ROLE_ORDER;
-  protected readonly tiers: SubscriptionTier[] = ['PESCE_ROSSO', 'SQUALO'];
   protected readonly etichetteRuolo = ROLE_LABELS;
   protected readonly actionLabel = actionLabel;
   protected readonly INCASSANTI: readonly Incassante[] = ['PIETRO', 'EXIVEZZZ'];
@@ -313,7 +315,6 @@ export class AdminUsersComponent {
         ? this.aInput(new Date(user.subscriptionExpiresAt))
         : '',
       avvisa: false,
-      concediTier: user.role === 'SQUALO' ? 'SQUALO' : 'PESCE_ROSSO',
       concediData: this.aInput(this.piuGiorni(new Date(), 30)),
       concediNota: '',
       concediSostituisci: false,
@@ -326,7 +327,10 @@ export class AdminUsersComponent {
       nickname: user.nickname ?? '',
       verificato: user.verified,
       codiceSconto: '',
+      motivoSospensione: '',
     });
+    this.erroreSospensione.set(null);
+    this.erroreFascicolo.set(null);
     this.riallineaBaseline();
 
     this.storicoRichieste.set(null);
@@ -432,7 +436,7 @@ export class AdminUsersComponent {
   }
 
   /**
-   * ⚠️ Pesce Rosso e Squalo NON sono assegnabili da qui: il server risponde 400
+   * ⚠️ Gli abbonamenti NON sono assegnabili da qui: il server risponde 400
    * rimandando a «Concedi abbonamento», perché questa scrittura non chiede una
    * data e produrrebbe un abbonamento senza scadenza. Il pannello lo dice prima,
    * invece di lasciare che sia l'errore a spiegarlo.
@@ -606,7 +610,8 @@ export class AdminUsersComponent {
     this.usersApi
       .grantSubscription(
         user.id,
-        v.concediTier,
+        // L'unico abbonamento in vendita: il server rifiuta gli altri.
+        'SQUALO',
         this.aIso(v.concediData),
         v.concediNota.trim() || undefined,
         v.concediSostituisci,
@@ -752,6 +757,75 @@ export class AdminUsersComponent {
         this.feedback.set(`Email di verifica reinviata a ${user.email}.`),
       error: (err: unknown) =>
         this.error.set(apiErrorMessage(err, 'Reinvio non riuscito.')),
+    });
+  }
+
+  // ── Fascicolo ────────────────────────────────────────────────────────────
+
+  protected readonly scaricando = signal(false);
+  protected readonly erroreFascicolo = signal<string | null>(null);
+
+  protected scaricaFascicolo(user: AdminUser): void {
+    if (this.scaricando()) return;
+    this.scaricando.set(true);
+    this.erroreFascicolo.set(null);
+    this.usersApi.fascicolo(user.id).subscribe({
+      next: (blob) => {
+        this.scaricando.set(false);
+        const nome = (user.nickname || user.email).replace(
+          /[^a-zA-Z0-9_-]+/g,
+          '-',
+        );
+        const oggi = new Date().toISOString().slice(0, 10);
+        scaricaBlob(blob, `fascicolo-${nome}-${oggi}.pdf`);
+      },
+      error: async (err: unknown) => {
+        const testo = await messaggioErroreBlob(
+          err,
+          'Il fascicolo non è stato creato. Riprova.',
+        );
+        this.scaricando.set(false);
+        this.erroreFascicolo.set(testo);
+      },
+    });
+  }
+
+  // ── Sospensione dei contenuti ────────────────────────────────────────────
+
+  /**
+   * ⚠️ L'errore sta DENTRO la modale e non nella banda della pagina: quella è
+   * dietro il fondale, e chi crede di aver sospeso qualcuno deve sapere se non
+   * è successo.
+   */
+  protected readonly erroreSospensione = signal<string | null>(null);
+
+  protected readonly motivoSospensioneValido = computed(
+    () => String(this.valori()['motivoSospensione'] ?? '').trim().length >= 3,
+  );
+
+  protected cambiaSospensione(user: AdminUser): void {
+    const motivo = this.form.controls.motivoSospensione.value.trim();
+    if (this.sonoIo(user) || this.salvando() || motivo.length < 3) return;
+    const sospendi = !user.contenutiSospesiAt;
+    this.salvando.set(true);
+    this.erroreSospensione.set(null);
+    this.feedback.set(null);
+    this.usersApi.sospendiContenuti(user.id, sospendi, motivo).subscribe({
+      next: (updated) => {
+        this.form.controls.motivoSospensione.setValue('');
+        this.esito(
+          sospendi
+            ? `Accesso ai contenuti sospeso per ${user.email}.`
+            : `Accesso ai contenuti riattivato per ${user.email}.`,
+          updated,
+        );
+      },
+      error: (err: unknown) => {
+        this.salvando.set(false);
+        this.erroreSospensione.set(
+          apiErrorMessage(err, 'La modifica non è riuscita. Riprova.'),
+        );
+      },
     });
   }
 

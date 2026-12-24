@@ -67,8 +67,8 @@ export class LandingComponent {
       a: "No. La registrazione è gratuita e dà accesso alle tabelle GTO preflop, agli esercizi di allenamento e al simulatore di varianza. L'abbonamento serve per la parte guidata: lezioni video, materiali di supporto e sessioni dal vivo con i coach.",
     },
     {
-      q: 'Che differenza c’è tra i due piani di abbonamento?',
-      a: "I piani si chiamano Pesce Rosso e Squalo e si distinguono per i limiti di gioco coperti: il primo copre i buy-in bassi, il secondo tutto il materiale, compresi i contenuti sui limiti alti. Prezzi e dettagli aggiornati sono nella pagina degli abbonamenti.",
+      q: 'Che cosa comprende l’abbonamento?',
+      a: "Ce n'è uno solo e comprende tutto: l'archivio delle lezioni video, dai limiti bassi a quelli alti, i materiali di supporto e due lezioni dal vivo a settimana, una di teoria e una di review. Dura 30 giorni e non si rinnova da solo. Il prezzo aggiornato è nella pagina degli abbonamenti.",
     },
     {
       q: 'Da che livello si può partire?',

@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { ReplaySubject } from 'rxjs';
+import { ReplaySubject, of } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
   DiscountsValidation,
@@ -25,8 +25,7 @@ import { SubscribeComponent } from './subscribe.component';
 const API = environment.API_URL;
 
 const TIERS = [
-  { tier: 'PESCE_ROSSO' as const, label: 'Pesce Rosso', priceEur: 55 },
-  { tier: 'SQUALO' as const, label: 'Squalo', priceEur: 125 },
+  { tier: 'SQUALO' as const, label: 'Squalo', priceEur: 79 },
 ];
 
 const userOf = (over: Partial<User> = {}): User => ({
@@ -67,15 +66,15 @@ const validazione = (
 ): DiscountsValidation => ({
   valid: true,
   codes: [],
-  listPriceEur: 125,
-  discountedPriceEur: 125,
+  listPriceEur: 79,
+  discountedPriceEur: 79,
   message: 'Buoni applicati.',
   punti: {
     saldo: 100_000,
     tasso: 1000,
     passo: 1000,
-    prezzoInPunti: 125_000,
-    massimo: 100_000,
+    prezzoInPunti: 79_000,
+    massimo: 79_000,
   },
   ...over,
 });
@@ -100,6 +99,8 @@ interface Ctx {
 
 describe('SubscribeComponent', () => {
   let http: HttpTestingController | null = null;
+  let accettazioni = 0;
+  beforeEach(() => (accettazioni = 0));
 
   /**
    * Monta la pagina. Il costruttore chiama SEMPRE `plans()` (le card devono
@@ -107,11 +108,23 @@ describe('SubscribeComponent', () => {
    * il `forkJoin` con payment-info / me / my-vouchers.
    */
   async function setup(
-    opts: { user?: User | null; ready?: boolean } = {},
+    opts: {
+      user?: User | null;
+      ready?: boolean;
+      me?: Partial<MySubscription>;
+      daAccettare?: boolean;
+    } = {},
   ): Promise<Ctx> {
     const user = signal<User | null>(opts.user ?? null);
     const ready$ = new ReplaySubject<void>(1);
+    const daAccettare = signal(opts.daAccettare ?? false);
     const auth = {
+      condizioniDaAccettare: daAccettare.asReadonly(),
+      accettaCondizioni: () => {
+        accettazioni += 1;
+        daAccettare.set(false);
+        return of(undefined);
+      },
       user,
       ready: signal(true),
       ready$,
@@ -142,20 +155,19 @@ describe('SubscribeComponent', () => {
 
     if (user() !== null && opts.ready !== false) {
       http.expectOne(`${API}/subscriptions/payment-info`).flush(paymentInfo());
-      http.expectOne(`${API}/subscriptions/me`).flush(mySub());
+      http.expectOne(`${API}/subscriptions/me`).flush(mySub(opts.me));
       http.expectOne(`${API}/shop/my-vouchers`).flush([]);
       await fixture.whenStable();
     }
     return { fixture, http };
   }
 
-  /** Sceglie un piano e serve l'anteprima prezzo che ne consegue. */
+  /** Apre il pannello e serve l'anteprima prezzo che ne consegue. */
   async function scegli(
     ctx: Ctx,
-    tier: 'PESCE_ROSSO' | 'SQUALO',
     over: Partial<DiscountsValidation> = {},
   ): Promise<void> {
-    button(ctx.fixture, tier === 'SQUALO' ? 'Scegli Squalo' : 'Scegli Pesce')!.click();
+    button(ctx.fixture, 'Abbonati')!.click();
     await ctx.fixture.whenStable();
     ctx.http
       .expectOne(`${API}/subscriptions/validate-discounts`)
@@ -188,7 +200,7 @@ describe('SubscribeComponent', () => {
     expect(testo).not.toContain('Punti');
     expect(el(ctx.fixture).querySelector('.subscribe__points')).toBeNull();
     // I prezzi in euro invece ci sono e ci devono essere: sono pubblici.
-    expect(testo).toContain('125');
+    expect(testo).toContain('79');
   });
 
   it("loggato: il selettore dei punti vive solo dentro il pannello", async () => {
@@ -196,15 +208,61 @@ describe('SubscribeComponent', () => {
     // Prima di scegliere un piano il pannello non esiste, e i punti nemmeno.
     expect(el(ctx.fixture).querySelector('.subscribe__points')).toBeNull();
 
-    await scegli(ctx, 'SQUALO');
+    await scegli(ctx);
     expect(el(ctx.fixture).querySelector('.subscribe__points')).not.toBeNull();
+  });
+
+  // ── Un abbonamento solo ───────────────────────────────────────────────────
+
+  it('si vende un piano solo, anche se il server ne elencasse ancora due', async () => {
+    const ctx = await setup({ user: null });
+    expect(el(ctx.fixture).querySelectorAll('.subscribe__tier').length).toBe(1);
+    expect(text(ctx.fixture)).not.toContain('Pesce Rosso');
+  });
+
+  it('chi è ancora Pesce Rosso legge il nome del suo piano e cosa cambia', async () => {
+    const ctx = await setup({
+      user: userOf({ role: 'PESCE_ROSSO' }),
+      me: { role: 'PESCE_ROSSO', tier: 'PESCE_ROSSO' },
+    });
+    expect(text(ctx.fixture)).toContain('Sei abbonato Pesce Rosso');
+    expect(text(ctx.fixture)).toContain('Dal rinnovo hai anche');
+  });
+
+  it('⚠️ senza le condizioni accettate la richiesta non parte; accettandole sì', async () => {
+    const ctx = await setup({ user: userOf(), daAccettare: true });
+    await scegli(ctx);
+    const casella = el(ctx.fixture).querySelector<HTMLInputElement>(
+      'app-condizioni-check input',
+    )!;
+    // Mai spuntata in partenza: dev'essere una scelta.
+    expect(casella.checked).toBe(false);
+    expect(button(ctx.fixture, 'Invia richiesta')!.disabled).toBe(true);
+
+    casella.click();
+    await ctx.fixture.whenStable();
+    button(ctx.fixture, 'Invia richiesta')!.click();
+    await ctx.fixture.whenStable();
+    expect(accettazioni).toBe(1);
+    ctx.http
+      .expectOne(`${API}/subscriptions/request`)
+      .flush({ id: 'r1', status: 'pending', tierLabel: 'Squalo' });
+    await ctx.fixture.whenStable();
+    ctx.http.expectOne(`${API}/shop/my-vouchers`).flush([]);
+    await ctx.fixture.whenStable();
+  });
+
+  it('chi le ha già accettate non vede la casella', async () => {
+    const ctx = await setup({ user: userOf() });
+    await scegli(ctx);
+    expect(el(ctx.fixture).querySelector('app-condizioni-check input')).toBeNull();
   });
 
   // ── Il conto ──────────────────────────────────────────────────────────────
 
   it('lo scatto vale 1 € e il dovuto scende di conseguenza', async () => {
     const ctx = await setup({ user: userOf() });
-    await scegli(ctx, 'SQUALO');
+    await scegli(ctx);
 
     const piu = el(ctx.fixture).querySelector<HTMLButtonElement>(
       'button[aria-label="Usa più punti"]',
@@ -218,42 +276,42 @@ describe('SubscribeComponent', () => {
     // di quattro cifre. È lo stesso formattatore del gettone in header, e va
     // lasciato tale — la coerenza vale più di un separatore in più.
     expect(valore).toContain('2000 pt');
-    // Euro nella grammatica di denaro.ts: «−2 €», «123 €» (NBSP prima di «€»)
+    // Euro nella grammatica di denaro.ts: «−2 €», «77 €» (NBSP prima di «€»)
     expect(valore).toMatch(/−2\s€/);
-    expect(text(ctx.fixture)).toMatch(/123\s€/);
+    expect(text(ctx.fixture)).toMatch(/77\s€/);
   });
 
   it('«usa il massimo» si ferma al saldo, non al prezzo', async () => {
     const ctx = await setup({ user: userOf({ points: 40_000 }) });
-    await scegli(ctx, 'SQUALO', {
+    await scegli(ctx, {
       punti: {
         saldo: 40_000,
         tasso: 1000,
         passo: 1000,
-        prezzoInPunti: 125_000,
+        prezzoInPunti: 79_000,
         massimo: 40_000,
       },
     });
     button(ctx.fixture, 'Usa il massimo')!.click();
     await ctx.fixture.whenStable();
-    expect(text(ctx.fixture)).toMatch(/85\s€/);
+    expect(text(ctx.fixture)).toMatch(/39\s€/);
   });
 
   /**
    * ⚠️ Il ramo omaggio del template si apre su `effectivePrice() === 0`: senza
    * i punti dentro quel conto, un abbonamento coperto interamente dai punti
-   * continuerebbe a dire «Invia €125 via PayPal» e a chiedere un riferimento di
+   * continuerebbe a dire «Invia 79 € via PayPal» e a chiedere un riferimento di
    * pagamento che non esiste.
    */
   it('punti che coprono tutto: niente da pagare e niente campi di pagamento', async () => {
     const ctx = await setup({ user: userOf({ points: 200_000 }) });
-    await scegli(ctx, 'SQUALO', {
+    await scegli(ctx, {
       punti: {
         saldo: 200_000,
         tasso: 1000,
         passo: 1000,
-        prezzoInPunti: 125_000,
-        massimo: 125_000,
+        prezzoInPunti: 79_000,
+        massimo: 79_000,
       },
     });
     button(ctx.fixture, 'Usa il massimo')!.click();
@@ -272,41 +330,41 @@ describe('SubscribeComponent', () => {
    */
   it('il valore dei punti si ri-clampa quando il prezzo cambia', async () => {
     const ctx = await setup({ user: userOf({ points: 200_000 }) });
-    await scegli(ctx, 'SQUALO', {
+    await scegli(ctx, {
       punti: {
         saldo: 200_000,
         tasso: 1000,
         passo: 1000,
-        prezzoInPunti: 125_000,
-        massimo: 125_000,
+        prezzoInPunti: 79_000,
+        massimo: 79_000,
       },
     });
     button(ctx.fixture, 'Usa il massimo')!.click();
     await ctx.fixture.whenStable();
     expect(label(el(ctx.fixture).querySelector('.subscribe__points-value'))).toContain(
-      '125.000',
+      '79.000',
     );
 
-    // Arriva un buono che dimezza il prezzo: il tetto scende a 62.000.
+    // Arriva un buono che dimezza il prezzo: il tetto scende a 39.500.
     ctx.fixture.componentInstance['addCode']('MENO50');
     await ctx.fixture.whenStable();
     ctx.http.expectOne(`${API}/subscriptions/validate-discounts`).flush(
       validazione({
         codes: [{ code: 'MENO50', kind: 'PERCENT', value: 50 }],
-        discountedPriceEur: 62.5,
+        discountedPriceEur: 39.5,
         punti: {
           saldo: 200_000,
           tasso: 1000,
           passo: 1000,
-          prezzoInPunti: 62_500,
-          massimo: 62_500,
+          prezzoInPunti: 39_500,
+          massimo: 39_500,
         },
       }),
     );
     await ctx.fixture.whenStable();
 
     const valore = label(el(ctx.fixture).querySelector('.subscribe__points-value'));
-    expect(valore).toContain('62.500');
+    expect(valore).toContain('39.500');
     expect(text(ctx.fixture)).toContain('niente da pagare');
   });
 
@@ -314,7 +372,7 @@ describe('SubscribeComponent', () => {
 
   it('invia i punti scelti e ricarica il saldo', async () => {
     const ctx = await setup({ user: userOf() });
-    await scegli(ctx, 'SQUALO');
+    await scegli(ctx);
     button(ctx.fixture, 'Usa il massimo')!.click();
     await ctx.fixture.whenStable();
 
@@ -322,12 +380,12 @@ describe('SubscribeComponent', () => {
     await ctx.fixture.whenStable();
 
     const req = ctx.http.expectOne(`${API}/subscriptions/request`);
-    expect(req.request.body.pointsSpent).toBe(100_000);
+    expect(req.request.body.pointsSpent).toBe(79_000);
     req.flush({
       id: 'r1',
       status: 'pending',
       tierLabel: 'Squalo',
-      pointsSpent: 100_000,
+      pointsSpent: 79_000,
     });
     await ctx.fixture.whenStable();
     // I buoni applicati sono ora riservati: la pagina li ricarica.
@@ -342,7 +400,7 @@ describe('SubscribeComponent', () => {
    */
   it('senza punti il campo non viene inviato affatto', async () => {
     const ctx = await setup({ user: userOf() });
-    await scegli(ctx, 'SQUALO');
+    await scegli(ctx);
 
     button(ctx.fixture, 'Invia richiesta')!.click();
     await ctx.fixture.whenStable();

@@ -2,20 +2,20 @@
   <div class="container">
     <header class="page-hero page-hero--center">
       <span class="eyebrow">Abbonamenti</span>
-      <!-- ⚠️ Niente app-hero-cards qui: la testata ha gia' le mascotte 3D
+      <!-- ⚠️ Niente app-hero-cards qui: la testata ha gia' la mascotte 3D
            subito sotto (decisione owner 28/08/2026) — due ornamenti nella
-           stessa schermata competono. Il gradiente sui due nomi dei piani
-           e' il pezzo del modello /tabelle che questa pagina prende. -->
-      <h1>Diventa <span class="text-gradient">Pesce Rosso</span> o <span class="text-gradient">Squalo</span></h1>
+           stessa schermata competono. -->
+      <h1>Diventa <span class="text-gradient">Squalo</span></h1>
       <p class="subscribe__intro">
-        Scegli il piano, paga con PayPal o Skrill e invia la richiesta: la
-        attiviamo a mano appena verificato l'incasso. Ti avvisiamo via email.
+        Un solo abbonamento, con dentro tutta la scuola. Paghi con PayPal o Skrill e
+        invii la richiesta: la attiviamo a mano appena verificato l'incasso e ti
+        avvisiamo via email.
       </p>
     </header>
 
     @if (!isAuth()) {
       <p class="subscribe__guest">
-        I prezzi valgono per tutti. Per abbonarti serve un account:
+        Per abbonarti serve un account:
         <a routerLink="/login" [queryParams]="{ redirect: '/abbonati' }">accedi</a>
         o <a routerLink="/registrazione">registrati</a>.
       </p>
@@ -89,75 +89,64 @@
               }.
             </p>
             <p class="subscribe__muted">
-              Puoi rinnovare o passare a un altro piano qui sotto: la nuova
-              durata si somma a quella residua.
+              Puoi rinnovare qui sotto: i giorni nuovi si sommano a quelli che ti
+              restano.
+              @if (t === 'PESCE_ROSSO') {
+                Dal rinnovo hai anche le lezioni high stakes.
+              }
             </p>
           </div>
         }
 
-        <div class="grid grid--2 subscribe__tiers">
-          @for (tier of tierOrder; track tier) {
-            <article
-              class="card card--pad subscribe__tier"
-              [class.is-selected]="selectedTier() === tier"
+        <article
+          class="card card--pad subscribe__tier subscribe__tier--unico"
+          [class.is-selected]="selectedTier() !== null"
+        >
+          <app-subscribe-model
+            [spec]="modello"
+            [selected]="selectedTier() !== null"
+          />
+          <div class="subscribe__tier-testo">
+            <h2>{{ labelFor(piano) }}</h2>
+            <p class="subscribe__price">
+              <strong>{{ eur(priceFor(piano)) }}</strong> <span>per 30 giorni</span>
+            </p>
+            <ul class="subscribe__features">
+              @for (v of vantaggi; track v) {
+                <li>{{ v }}</li>
+              }
+            </ul>
+            <!--
+              ⚠️ A pannello aperto il bottone resta AZIONABILE e ci riporta: sul
+              telefono il pannello nasce sotto la card, fuori dallo schermo.
+              ⚠️ E NON è un toggle che deseleziona: `choose()` azzera i buoni
+              già validati (`clearDiscounts`) senza dirlo.
+            -->
+            <button
+              type="button"
+              class="btn btn--primary"
+              [disabled]="bloccoAbbonamento() !== null"
+              (click)="selectedTier() ? vaiAlPagamento() : choose(piano)"
             >
-              <app-subscribe-model
-                [spec]="modelByTier[tier]"
-                [selected]="selectedTier() === tier"
-              />
-              <div class="spread">
-                <h2>{{ labelFor(tier) }}</h2>
-                @if (tier === 'SQUALO') {
-                  <span class="badge badge--premium">High stakes</span>
-                } @else {
-                  <span class="badge badge--free">Low stakes</span>
-                }
-              </div>
-              <p class="subscribe__price">
-                <strong>{{ eur(priceFor(tier)) }}</strong> <span>/ mese</span>
-              </p>
-              <ul class="subscribe__features">
-                @for (f of features[tier]; track f) {
-                  <li>{{ f }}</li>
-                }
-              </ul>
-              <!--
-                ⚠️ Sulla card GIÀ scelta il bottone resta AZIONABILE e porta al
-                pannello. Prima diceva «Selezionato» ed era `disabled`: la
-                selezione la comunica già il telaio della card (`.is-selected`
-                → bordo e anello rame), quindi quel bottone spendeva l'unico
-                controllo della card per ripetere un'informazione e in cambio
-                toglieva l'unica azione. L'unica via di ritorno era «Annulla»,
-                in fondo al pannello — cioè esattamente dove chi ha toccato il
-                bottone non è mai arrivato (vedi `vaiAlPagamento`).
-                ⚠️ E NON è un toggle che deseleziona: `choose()` azzera i buoni
-                già validati (`clearDiscounts`) senza dirlo.
-              -->
-              <button
-                type="button"
-                class="btn btn--primary"
-                [disabled]="bloccoAbbonamento() !== null"
-                (click)="selectedTier() === tier ? vaiAlPagamento() : choose(tier)"
-              >
-                {{ selectedTier() === tier ? 'Vai al pagamento' : 'Scegli ' + labelFor(tier) }}
-              </button>
-            </article>
-          }
-        </div>
+              {{ selectedTier() ? 'Vai al pagamento' : 'Abbonati' }}
+            </button>
+            <p class="subscribe__muted">
+              Nessun rinnovo automatico: alla scadenza decidi tu se continuare.
+            </p>
+          </div>
+        </article>
 
         @if (selectedTier()) {
           <!--
-            ⚠️ Il pannello è a PIENA LARGHEZZA e su due colonne. Prima aveva
-            `max-width: 640px` senza `margin-inline: auto` ed era fratello della
-            griglia: il suo bordo destro cadeva a 640px, cioè 38,8px dentro la
-            seconda card, allineandosi a nulla. È il disallineamento che si
-            vedeva scegliendo un piano.
+            ⚠️ Il pannello è a PIENA LARGHEZZA e su due colonne: con un
+            `max-width` senza `margin-inline: auto` il bordo destro si allineava
+            a nulla.
             ⚠️ I due `.subscribe__pay-col` non sono decorativi: i campi erano
             nove fratelli diretti, e in un grid a due colonne si sarebbero
             distribuiti a zig-zag (buoni | metodo / destinatario | riferimento).
           -->
           <div class="card card--pad subscribe__pay">
-            <h2 #testaPagamento tabindex="-1">Completa la richiesta — {{ selectedLabel() }}</h2>
+            <h2 #testaPagamento tabindex="-1">Completa la richiesta</h2>
 
             <div class="subscribe__pay-col">
             <ol class="subscribe__steps">
@@ -416,12 +405,14 @@
               <div class="form-feedback is-error" role="alert">{{ submitError() }}</div>
             }
 
+            <app-condizioni-check [(accettate)]="condizioni" />
+
             <div class="row">
               <button
                 type="button"
                 class="btn btn--primary"
                 (click)="submit()"
-                [disabled]="submitting() || applying() || (!!discountError() && appliedCodes().length > 0)"
+                [disabled]="mancanoCondizioni() || submitting() || applying() || (!!discountError() && appliedCodes().length > 0)"
               >
                 {{ submitting() ? 'Invio…' : 'Invia richiesta' }}
               </button>
@@ -435,13 +426,11 @@
     }
 
     <p class="subscribe__credits">
-      Modelli 3D:
-      <a href="https://sketchfab.com/3d-models/fish-81d01e6ce8f745778e2629bca80724af" target="_blank" rel="noopener">“Fish”</a>
-      di ethem e
+      Modello 3D:
       <a href="https://sketchfab.com/3d-models/plushie-shark-875414d5e45c42f9a5323ba8a8beed19" target="_blank" rel="noopener">“Plushie Shark”</a>
       di QuazrSCI — licenza
       <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>,
-      via Sketchfab (modelli ridimensionati e illuminati per il sito).
+      via Sketchfab (modello ridimensionato e illuminato per il sito).
     </p>
   </div>
 </section>

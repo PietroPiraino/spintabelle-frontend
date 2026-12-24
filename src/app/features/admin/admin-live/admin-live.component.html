@@ -244,8 +244,8 @@
       <div class="field">
         <label for="stakes">Stakes</label>
         <select id="stakes" class="input" formControlName="stakes">
-          <option value="LOW">Low stakes — abbonati Pesce Rosso e Squalo</option>
-          <option value="HIGH">High stakes — solo abbonati Squalo</option>
+          <option value="LOW">Low stakes</option>
+          <option value="HIGH">High stakes</option>
         </select>
       </div>
 
@@ -526,10 +526,10 @@
                   </select>
                 </div>
                 <div class="field" style="margin: 0; min-width: 12rem">
-                  <label [attr.for]="'ps-' + sp.id">Accesso</label>
+                  <label [attr.for]="'ps-' + sp.id">Stakes</label>
                   <select [id]="'ps-' + sp.id" class="input" formControlName="stakes">
-                    <option value="LOW">Low stakes — Pesce Rosso</option>
-                    <option value="HIGH">High stakes — Squalo</option>
+                    <option value="LOW">Low stakes</option>
+                    <option value="HIGH">High stakes</option>
                   </select>
                 </div>
                 <div class="field" style="margin: 0; min-width: 12rem">

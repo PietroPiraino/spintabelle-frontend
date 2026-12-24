@@ -102,6 +102,43 @@
   transition: transform var(--t-med), box-shadow var(--t-med);
 }
 
+// In attesa del link: il tasto pulsa, il riquadro non cambia misura
+.lesson-card__poster.is-aprendo {
+  cursor: progress;
+
+  .lesson-card__play {
+    animation: lesson-aprendo 900ms ease-in-out infinite alternate;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .lesson-card__play {
+      animation: none;
+      opacity: 0.6;
+    }
+  }
+}
+
+@keyframes lesson-aprendo {
+  to {
+    opacity: 0.45;
+    transform: scale(0.92);
+  }
+}
+
+// Perché il video non si è aperto: di solito il limite di lezioni nuove, con
+// l'ora in cui si sblocca la prossima.
+.lesson-card__divieto {
+  padding: 0.6rem 1.4rem 0.7rem;
+}
+
+.lesson-card__errore {
+  padding: 0.8rem 1.4rem;
+  font-size: 0.92rem;
+  color: var(--text);
+  background: color-mix(in srgb, var(--copper-500) 12%, transparent);
+  border-top: 1px solid var(--line-strong);
+}
+
 // Stato bloccato (upsell abbonati)
 .lesson-card__locked {
   position: relative;
