@@ -136,6 +136,7 @@ export const serverRoutes: ServerRoute[] = [
   { path: 'affiliazioni', renderMode: RenderMode.Prerender },
   { path: 'privacy', renderMode: RenderMode.Prerender },
   { path: 'cookie-policy', renderMode: RenderMode.Prerender },
+  { path: 'condizioni-uso', renderMode: RenderMode.Prerender },
 
   // Responsabilita' editoriale della sezione notizie: chi firma, chi risponde,
   // con che procedura si chiede una rettifica. ⚠️ Prerender e PUBBLICHE: niente

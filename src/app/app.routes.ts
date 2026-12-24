@@ -669,6 +669,18 @@ export const routes: Routes = [
     },
   },
   {
+    path: 'condizioni-uso',
+    loadComponent: () =>
+      import('./features/legal/condizioni-uso/condizioni-uso.component').then(
+        (m) => m.CondizioniUsoComponent,
+      ),
+    title: "Condizioni d'uso — Best Fish Forever",
+    data: {
+      description:
+        "Le condizioni d'uso di Best Fish Forever: account, abbonamento, recesso e come si possono usare lezioni e materiali.",
+    },
+  },
+  {
     // ⚠️ Rotta di PRIMO LIVELLO, non `/news/redazione`: quest'ultima
     // collide con la rotta parametrica dell'articolo (`news/:id`) e
     // finirebbe dentro l'include `/news/*` della Pages Function.

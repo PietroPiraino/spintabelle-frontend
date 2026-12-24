@@ -51,6 +51,7 @@ export const PERCORSI_CON_BARRA_FINALE: readonly string[] = [
   'affiliazioni',
   'privacy',
   'cookie-policy',
+  'condizioni-uso',
   'redazione',
   'policy-editoriale',
   // Composte dalla Pages Function (public/_routes.json): la forma nuda

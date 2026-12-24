@@ -65,6 +65,7 @@ const META = new Map([
   // non questa mappa): lo pubblica /sitemap-articoli.xml.
   ['/privacy', { changefreq: 'yearly', priority: '0.2' }],
   ['/cookie-policy', { changefreq: 'yearly', priority: '0.2' }],
+  ['/condizioni-uso', { changefreq: 'yearly', priority: '0.2' }],
 ]);
 
 // Default per una pagina pubblica non ancora rifinita qui sopra (oggi: le

@@ -91,6 +91,7 @@ const MIN_PAROLE = {
   // guida sta fra le 900 e le 1400 parole.
   '/privacy': 500,
   '/cookie-policy': 400,
+  '/condizioni-uso': 400,
 };
 
 // Soglie per PREFISSO: valgono per le figlie di una sezione che non hanno
