@@ -1,6 +1,8 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   inject,
   input,
   signal,
@@ -40,6 +42,9 @@ export class ResetPasswordComponent {
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly done = signal(false);
+  /** Link scaduto, usato male o assente: il modulo non serve più a niente. */
+  private readonly rifiutato = signal(false);
+  protected readonly scaduto = computed(() => this.rifiutato() || !this.token());
 
   protected readonly form = this.fb.nonNullable.group(
     {
@@ -51,10 +56,7 @@ export class ResetPasswordComponent {
 
   protected submit(): void {
     const token = this.token();
-    if (!token) {
-      this.error.set('Link non valido o incompleto.');
-      return;
-    }
+    if (!token) return;
     if (this.form.invalid || this.loading()) {
       this.form.markAllAsTouched();
       return;
@@ -66,11 +68,12 @@ export class ResetPasswordComponent {
       next: () => this.done.set(true),
       error: (err: unknown) => {
         this.loading.set(false);
+        if (err instanceof HttpErrorResponse && err.error?.code === 'LINK_SCADUTO') {
+          this.rifiutato.set(true);
+          return;
+        }
         this.error.set(
-          apiErrorMessage(
-            err,
-            'Reset non riuscito: il link potrebbe essere scaduto. Richiedine uno nuovo.',
-          ),
+          apiErrorMessage(err, 'Non riusciamo a cambiare la password. Riprova.'),
         );
       },
     });

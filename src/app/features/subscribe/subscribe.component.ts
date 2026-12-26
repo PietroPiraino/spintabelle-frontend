@@ -157,10 +157,18 @@ export class SubscribeComponent {
     return eur == null ? 0 : Math.round(eur * this.pointsRate());
   });
 
-  /** Tetto del selettore e valore di «usa il massimo». */
-  protected readonly maxPoints = computed(() =>
-    Math.max(0, Math.min(this.pointsBalance(), this.priceInPoints())),
-  );
+  /**
+   * Tetto del selettore e valore di «usa il massimo»: il prezzo intero se il
+   * saldo lo copre, altrimenti il saldo arrotondato in giù allo scatto.
+   * ⚠️ Gemello di `puntiMassimi` nel backend, che rifiuta ogni altro valore.
+   */
+  protected readonly maxPoints = computed(() => {
+    const prezzo = this.priceInPoints();
+    const saldo = this.pointsBalance();
+    if (saldo >= prezzo) return Math.max(0, prezzo);
+    const passo = this.pointsStep();
+    return Math.max(0, Math.floor(saldo / passo) * passo);
+  });
 
   /** Euro coperti dai punti scelti. */
   protected readonly pointsDiscountEur = computed(
@@ -224,6 +232,19 @@ export class SubscribeComponent {
     return Math.round((resto / this.pointsRate()) * 100) / 100;
   });
 
+  /** Il prezzo pieno si barra solo se quello da pagare è davvero un altro. */
+  protected readonly scontato = computed(
+    () => this.effectivePrice() !== this.selectedPrice(),
+  );
+
+  /** C'è da pagare ma non si sa a chi: la richiesta non deve partire. */
+  protected readonly mancaDestinatario = computed(
+    () => this.effectivePrice() !== 0 && !this.receiverEmail(),
+  );
+
+  /** I dati per pagare non sono arrivati: senza, si invierebbero soldi a nessuno. */
+  protected readonly erroreDati = signal(false);
+
   constructor() {
     this.load();
   }
@@ -253,21 +274,28 @@ export class SubscribeComponent {
 
     // Stato account + receivers reali + buoni posseduti solo quando la sessione
     // è pronta e attiva.
-    this.auth.ready$.pipe(take(1)).subscribe(() => {
-      if (!this.auth.isAuthenticated()) return;
-      forkJoin({
-        info: this.subs.paymentInfo(),
-        me: this.subs.mySubscription(),
-        vouchers: this.shop.myVouchers(),
-      }).subscribe({
-        next: ({ info, me, vouchers }) => {
-          this.info.set(info);
-          this.me.set(me);
-          this.ownedVouchers.set(vouchers);
-        },
-        // se fallisce restano i piani pubblici: l'utente può riprovare
-        error: () => undefined,
-      });
+    this.auth.ready$.pipe(take(1)).subscribe(() => this.caricaDatiPersonali());
+  }
+
+  /**
+   * Destinatari del pagamento, stato dell'abbonamento e buoni.
+   * ⚠️ Un errore si dice: fino al 27/12/2026 veniva ignorato, e il pannello
+   * mostrava «Invia 79 €» con l'indirizzo vuoto.
+   */
+  protected caricaDatiPersonali(): void {
+    if (!this.auth.isAuthenticated()) return;
+    this.erroreDati.set(false);
+    forkJoin({
+      info: this.subs.paymentInfo(),
+      me: this.subs.mySubscription(),
+      vouchers: this.shop.myVouchers(),
+    }).subscribe({
+      next: ({ info, me, vouchers }) => {
+        this.info.set(info);
+        this.me.set(me);
+        this.ownedVouchers.set(vouchers);
+      },
+      error: () => this.erroreDati.set(true),
     });
   }
 

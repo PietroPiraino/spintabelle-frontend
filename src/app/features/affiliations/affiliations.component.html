@@ -109,20 +109,21 @@
         in cambio di gioco su una pagina pubblica è un incentivo — il perimetro
         approvato dal consulente è un *programma di affiliazione*. Fuori resta
         solo l'invito a iscriversi.
-        ⚠️ Nessuna cifra, nessun tasso, nessuna cadenza: i punti li assegna
-        l'owner a mano, in proporzione al gioco e a sua discrezione, e i termini
-        qui sotto dicono che il programma non garantisce alcun vantaggio. Una
-        promessa quantificata li farebbe suonare come una presa in giro.
+        ⚠️ Nessuna cifra, nessun tasso, nessuna cadenza, e nessun legame fra
+        quanto si gioca e quanto si riceve (art. 9 DL 87/2018): il testo è lo
+        stesso del Negozio, deciso dall'owner il 26/12/2026, e come si calcolano
+        lo dice l'informativa. Lo sorveglia `scripts/lib/testi-punti.test.mjs`.
         Sta sopra l'elenco perché è la ragione per cui uno passa dalla scuola:
         si legge prima di scegliere la sala, non dopo.
       -->
       <section class="aff__points" aria-labelledby="aff-punti">
-        <h2 id="aff-punti">Giocando da affiliato guadagni punti BFF</h2>
+        <h2 id="aff-punti">I punti BFF</h2>
         <p>
-          Più giochi, più punti ti riconosciamo: li assegniamo noi guardando il
-          pannello della sala. Li spendi nel
-          <a routerLink="/negozio">Negozio</a> — buoni sconto, abbonamento alle
-          lezioni, gadget. Sono gli stessi punti del gettone che vedi in alto.
+          I punti li assegna la scuola. Nel tuo
+          <a routerLink="/account" [queryParams]="{ vista: 'acquisti' }">account</a>
+          trovi data e motivo di ogni accredito. Li spendi nel
+          <a routerLink="/negozio">Negozio</a>: buoni sconto, abbonamento,
+          gadget.
         </p>
       </section>
 

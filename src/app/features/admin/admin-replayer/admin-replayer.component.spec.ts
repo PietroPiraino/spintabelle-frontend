@@ -256,15 +256,28 @@ describe('AdminReplayerComponent', () => {
   });
 
   it('⚠️ senza motivo non parte NIENTE: il server risponde 400 e fa bene', async () => {
-    const errore = spyOn(TestBed.inject(ToastService), 'error');
+    // ⚠️ Mai un toast: a scheda aperta dipinge dietro il fondale.
+    const toast = spyOn(TestBed.inject(ToastService), 'error');
     await rispondi([riga()]);
     const s = await scheda();
 
     await clicca(uno<HTMLButtonElement>('.ar__rimuovi', s)!);
 
     http.expectNone((r) => r.url.endsWith('/rimuovi'));
-    expect(errore).toHaveBeenCalled();
-    expect(errore.calls.mostRecent().args[0]).toContain('agli atti');
+    expect(testo(uno('.mo__esito'))).toContain('agli atti');
+    expect(toast).not.toHaveBeenCalled();
+  });
+
+  it('⚠️ un rifiuto del server si legge dentro la scheda', async () => {
+    await rispondi([riga()]);
+    const s = await scheda();
+    await scriviMotivo(s, 'Richiesta del diretto interessato');
+    await clicca(uno<HTMLButtonElement>('.ar__rimuovi', s)!);
+    http
+      .expectOne(`${API}/admin/hands/h1/rimuovi`)
+      .flush({ message: 'La mano è già stata rimossa.' }, { status: 409, statusText: 'x' });
+    await stabilizza();
+    expect(testo(uno('.mo__esito'))).toContain('già stata rimossa');
   });
 
   // ── 3. Chiudere la pratica ───────────────────────────────────────────────

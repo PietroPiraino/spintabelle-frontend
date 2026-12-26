@@ -113,6 +113,8 @@ describe('SubscribeComponent', () => {
       ready?: boolean;
       me?: Partial<MySubscription>;
       daAccettare?: boolean;
+      /** `payment-info` non risponde: niente indirizzo a cui pagare. */
+      senzaDati?: boolean;
     } = {},
   ): Promise<Ctx> {
     const user = signal<User | null>(opts.user ?? null);
@@ -153,7 +155,14 @@ describe('SubscribeComponent', () => {
     if (opts.ready !== false) ready$.next();
     await fixture.whenStable();
 
-    if (user() !== null && opts.ready !== false) {
+    if (opts.senzaDati) {
+      http
+        .expectOne(`${API}/subscriptions/payment-info`)
+        .flush(null, { status: 503, statusText: 'x' });
+      // `forkJoin` annulla le altre due.
+      http.match(() => true);
+      await fixture.whenStable();
+    } else if (user() !== null && opts.ready !== false) {
       http.expectOne(`${API}/subscriptions/payment-info`).flush(paymentInfo());
       http.expectOne(`${API}/subscriptions/me`).flush(mySub(opts.me));
       http.expectOne(`${API}/shop/my-vouchers`).flush([]);
@@ -295,6 +304,58 @@ describe('SubscribeComponent', () => {
     button(ctx.fixture, 'Usa il massimo')!.click();
     await ctx.fixture.whenStable();
     expect(text(ctx.fixture)).toMatch(/39\s€/);
+  });
+
+  it('⚠️ con un saldo non tondo propone una cifra che il server accetta', async () => {
+    const ctx = await setup({ user: userOf({ points: 20_500 }) });
+    const punti = {
+      saldo: 20_500,
+      tasso: 1000,
+      passo: 1000,
+      prezzoInPunti: 79_000,
+      massimo: 20_000,
+    };
+    await scegli(ctx, { punti });
+    button(ctx.fixture, 'Usa il massimo')!.click();
+    await ctx.fixture.whenStable();
+    expect(text(ctx.fixture)).toMatch(/59\s€/);
+    button(ctx.fixture, 'Invia richiesta')!.click();
+    const req = ctx.http.expectOne(`${API}/subscriptions/request`);
+    expect(req.request.body.pointsSpent).toBe(20_000);
+    req.flush({}, { status: 500, statusText: 'x' });
+  });
+
+  it('sotto i 1.000 punti il selettore non compare', async () => {
+    const ctx = await setup({ user: userOf({ points: 999 }) });
+    await scegli(ctx, {
+      punti: {
+        saldo: 999,
+        tasso: 1000,
+        passo: 1000,
+        prezzoInPunti: 79_000,
+        massimo: 0,
+      },
+    });
+    expect(el(ctx.fixture).querySelector('.subscribe__points')).toBeNull();
+  });
+
+  it('⚠️ senza sconto il prezzo non è barrato', async () => {
+    const ctx = await setup({ user: userOf() });
+    await scegli(ctx);
+    expect(el(ctx.fixture).querySelector('.subscribe__steps s')).toBeNull();
+  });
+
+  it('⚠️ senza l’indirizzo a cui pagare lo dice, non invia, e si può riprovare', async () => {
+    const ctx = await setup({ user: userOf(), senzaDati: true });
+    await scegli(ctx);
+    expect(text(ctx.fixture)).toContain('aspetta a inviare i soldi');
+    expect(button(ctx.fixture, 'Invia richiesta')!.disabled).toBe(true);
+    button(ctx.fixture, 'Riprova')!.click();
+    ctx.http.expectOne(`${API}/subscriptions/payment-info`).flush(paymentInfo());
+    ctx.http.expectOne(`${API}/subscriptions/me`).flush(mySub());
+    ctx.http.expectOne(`${API}/shop/my-vouchers`).flush([]);
+    await ctx.fixture.whenStable();
+    expect(button(ctx.fixture, 'Invia richiesta')!.disabled).toBe(false);
   });
 
   /**

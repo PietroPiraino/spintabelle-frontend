@@ -55,6 +55,16 @@
   }
 }
 
+// L'esito, fra la testata e il corpo che scorre.
+.mo__esito {
+  flex: none;
+  padding: 0.8rem 1.2rem 0;
+
+  &:empty {
+    display: none;
+  }
+}
+
 // ── Il piede: le azioni del form, che NON scorrono ─────────────────────────
 //
 // ⚠️ Esiste perché prima non esisteva: il chiamante metteva Salva e Annulla

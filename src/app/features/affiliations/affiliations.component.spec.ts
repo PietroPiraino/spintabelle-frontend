@@ -252,9 +252,8 @@ describe('AffiliationsComponent', () => {
    * prerenderizzato e indicizzabile: un premio in cambio di gioco lì dentro è un
    * incentivo, mentre il perimetro approvato dal consulente è un *programma di
    * affiliazione*. Il blocco dei punti vive solo dietro login — fuori resta il
-   * solo invito a iscriversi. E dentro non porta cifre: i punti li assegna
-   * l'owner a mano e a sua discrezione, e i termini in pagina dicono già che il
-   * programma non garantisce alcun vantaggio.
+   * solo invito a iscriversi. E dentro non porta cifre né un legame fra quanto
+   * si gioca e quanto si riceve.
    */
   it('i punti BFF stanno solo dietro login, e senza promettere numeri', async () => {
     const ctx = await setup({ user: null, ready: true });
@@ -267,7 +266,8 @@ describe('AffiliationsComponent', () => {
 
     const punti = el(ctx.fixture).querySelector('.aff__points');
     expect(punti).not.toBeNull();
-    expect(label(punti)).toContain('Giocando da affiliato guadagni punti BFF');
+    expect(label(punti)).toContain('I punti li assegna la scuola');
+    expect(label(punti)).not.toMatch(/gioc|guadagn/i);
     // Nessuna cifra, nessun tasso, nessuna cadenza.
     expect(label(punti)).not.toMatch(/\d/);
     // I punti si spendono nel Negozio: il rimando dev'essere un link vero.

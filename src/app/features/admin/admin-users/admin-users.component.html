@@ -36,11 +36,14 @@
     }
   </div>
 
-  @if (feedback()) {
-    <div class="form-feedback is-success" role="status">{{ feedback() }}</div>
-  }
-  @if (error()) {
-    <div class="form-feedback is-error" role="alert">{{ error() }}</div>
+  <!-- A scheda aperta l'esito sta DENTRO la scheda: qui lo coprirebbe. -->
+  @if (!utenteAperto()) {
+    @if (feedback()) {
+      <div class="form-feedback is-success" role="status">{{ feedback() }}</div>
+    }
+    @if (error()) {
+      <div class="form-feedback is-error" role="alert">{{ error() }}</div>
+    }
   }
 
   @if (!page() && loading()) {
@@ -216,6 +219,12 @@
     taglia="larga"
     (chiusa)="chiudi()"
   >
+    @if (feedback()) {
+      <div moEsito class="form-feedback is-success" role="status">{{ feedback() }}</div>
+    }
+    @if (error()) {
+      <div moEsito class="form-feedback is-error" role="alert">{{ error() }}</div>
+    }
     <div [formGroup]="form" class="admin-modale">
       <!--
         ⚠️ Iscrizione e ultimo accesso NON sono in tabella — sei colonne sono
@@ -346,6 +355,7 @@
                 type="date"
                 class="input"
                 formControlName="concediData"
+                aria-describedby="mod-concdata-aiuto"
               />
             </div>
             <button
@@ -362,7 +372,16 @@
             >
               +1 anno
             </button>
+            <p class="admin-panel__aiuto" id="mod-concdata-aiuto">
+              {{ effettoConcessione() }}
+            </p>
           </div>
+          @if (accorcia()) {
+            <label class="row admin-panel__check" style="min-height: 44px">
+              <input type="checkbox" formControlName="concediAccorcia" />
+              Sì, voglio accorciare l'abbonamento
+            </label>
+          }
           <div class="field" style="margin: 0.6rem 0 0">
             <label for="mod-concnota">Nota (facoltativa)</label>
             <input
@@ -460,11 +479,13 @@
                 salvando() ||
                 sonoIo(u) ||
                 !form.controls.concediData.value ||
-                !incassoCompleto()
+                !incassoCompleto() ||
+                (accorcia() && !form.controls.concediAccorcia.value) ||
+                giaConcessa()
               "
               (click)="concedi(u)"
             >
-              Concedi
+              {{ giaConcessa() ? 'Concesso' : 'Concedi' }}
             </button>
           </div>
         </div>

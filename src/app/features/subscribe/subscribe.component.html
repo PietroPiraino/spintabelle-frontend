@@ -175,7 +175,7 @@
                 <li>Scegli il metodo di pagamento.</li>
                 <li>
                   Invia
-                  @if (discounts() || pointsToSpend() > 0) {
+                  @if (scontato()) {
                     <s class="subscribe__strike">{{ eur(selectedPrice()) }}</s>
                   }
                   <strong>{{ eur(effectivePrice()) }}</strong> all'indirizzo qui
@@ -384,7 +384,23 @@
 
               <div class="field">
                 <span class="subscribe__label">Invia il pagamento a</span>
-                <p class="subscribe__receiver">{{ receiverEmail() }}</p>
+                @if (receiverEmail(); as a) {
+                  <p class="subscribe__receiver">{{ a }}</p>
+                } @else if (erroreDati()) {
+                  <div class="form-feedback is-error" role="alert">
+                    Non riusciamo a caricare l'indirizzo a cui pagare: aspetta a
+                    inviare i soldi.
+                    <button
+                      type="button"
+                      class="btn btn--ghost btn--sm subscribe__riprova"
+                      (click)="caricaDatiPersonali()"
+                    >
+                      Riprova
+                    </button>
+                  </div>
+                } @else {
+                  <p class="subscribe__muted" role="status">Carico l'indirizzo…</p>
+                }
               </div>
 
               <div class="field">
@@ -412,7 +428,7 @@
                 type="button"
                 class="btn btn--primary"
                 (click)="submit()"
-                [disabled]="mancanoCondizioni() || submitting() || applying() || (!!discountError() && appliedCodes().length > 0)"
+                [disabled]="mancaDestinatario() || mancanoCondizioni() || submitting() || applying() || (!!discountError() && appliedCodes().length > 0)"
               >
                 {{ submitting() ? 'Invio…' : 'Invia richiesta' }}
               </button>

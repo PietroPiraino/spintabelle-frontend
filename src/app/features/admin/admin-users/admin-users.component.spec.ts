@@ -291,6 +291,101 @@ describe('AdminUsersComponent', () => {
       expect(testo()).toContain('mario@bff.it');
     });
 
+    describe('concedere un abbonamento', () => {
+      const fra = (giorni: number) => {
+        const d = new Date();
+        d.setDate(d.getDate() + giorni);
+        return d;
+      };
+      const giorno = (d: Date) =>
+        [d.getFullYear(), d.getMonth() + 1, d.getDate()]
+          .map((n) => String(n).padStart(2, '0'))
+          .join('-');
+      const campo = <T extends HTMLElement = HTMLInputElement>(sel: string) =>
+        fixture.nativeElement.querySelector(sel) as T;
+      const concedi = () =>
+        [...fixture.nativeElement.querySelectorAll('dialog button')].find(
+          (b: HTMLButtonElement) => /^Conce(di|sso)$/.test(b.textContent!.trim()),
+        ) as HTMLButtonElement;
+      const scrivi = async (sel: string, v: string, ev = 'input') => {
+        campo(sel).value = v;
+        campo(sel).dispatchEvent(new Event(ev));
+        await stabilizza();
+      };
+      const abbonato = (scadenza: Date) =>
+        utente({ role: 'SQUALO', subscriptionExpiresAt: scadenza.toISOString() });
+      const URL_CONCEDI = `${API}/admin/users/u1/grant-subscription`;
+
+      it('⚠️ parte dalla scadenza ancora valida, non da oggi', async () => {
+        await rispondi(pagina([abbonato(fra(17))]));
+        await apri();
+        expect(campo('#mod-concdata').value).toBe(giorno(fra(47)));
+        expect(campo('#mod-concdata-aiuto').textContent).toContain('Oggi scade il');
+      });
+
+      it('con un abbonamento finito, o senza, parte da oggi', async () => {
+        await rispondi(pagina([abbonato(fra(-2))]));
+        await apri();
+        expect(campo('#mod-concdata').value).toBe(giorno(fra(30)));
+        expect(campo('#mod-concdata-aiuto').textContent).toContain(
+          'Oggi non ha un abbonamento attivo',
+        );
+      });
+
+      it('⚠️ una data che accorcia va confermata, e il server lo sa', async () => {
+        await rispondi(pagina([abbonato(fra(17))]));
+        await apri();
+        await scrivi('#mod-concdata', giorno(fra(5)));
+        expect(campo('#mod-concdata-aiuto').textContent).toContain('PRIMA');
+        expect(concedi().disabled).toBe(true);
+        const spunta = campo('input[formControlName="concediAccorcia"]');
+        spunta.checked = true;
+        spunta.dispatchEvent(new Event('change'));
+        await stabilizza();
+        concedi().click();
+        const req = http.expectOne(URL_CONCEDI);
+        expect(req.request.body.confermaAccorciamento).toBe(true);
+        req.flush(abbonato(fra(5)));
+      });
+
+      it('⚠️ l’esito sta DENTRO la scheda e dopo il pulsante si spegne', async () => {
+        await rispondi(pagina([utente()]));
+        await apri();
+        await scrivi('#mod-conc-metodo', 'contanti', 'change');
+        await scrivi('#mod-conc-imp', '79');
+        await scrivi('#mod-conc-inc', 'PIETRO', 'change');
+        concedi().click();
+        const req = http.expectOne(URL_CONCEDI);
+        expect('confermaAccorciamento' in req.request.body).toBe(false);
+        req.flush(abbonato(fra(30)));
+        await stabilizza();
+        const bande = fixture.nativeElement.querySelectorAll('.form-feedback');
+        expect(bande.length).toBe(1);
+        expect(bande[0].closest('.mo__esito')).not.toBeNull();
+        expect(bande[0].textContent).toContain('concesso a mario@bff.it');
+        expect(concedi().disabled).toBe(true);
+        expect(concedi().textContent).toContain('Concesso');
+        concedi().click();
+        http.expectNone(URL_CONCEDI);
+        // Cambiando la data è un'altra concessione: il pulsante torna.
+        await scrivi('#mod-concdata', giorno(fra(60)));
+        expect(concedi().disabled).toBe(false);
+      });
+
+      it('anche il rifiuto si legge dentro la scheda', async () => {
+        await rispondi(pagina([utente()]));
+        await apri();
+        concedi().click();
+        http
+          .expectOne(URL_CONCEDI)
+          .flush({ message: 'Hai già concesso' }, { status: 409, statusText: 'x' });
+        await stabilizza();
+        expect(
+          campo('dialog .mo__esito .form-feedback.is-error').textContent,
+        ).toContain('Hai già concesso');
+      });
+    });
+
     it('Pesce Rosso e Squalo non sono assegnabili dalla tendina del ruolo', async () => {
       // ⚠️ Il server risponde 400 rimandando a «Concedi abbonamento»: questa
       // scrittura non chiede una data e produrrebbe un abbonamento senza

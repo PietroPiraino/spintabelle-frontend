@@ -157,6 +157,9 @@
     [sottotitolo]="etichettaStato(r.stato)"
     (chiusa)="chiudi()"
   >
+    @if (erroreScheda(); as e) {
+      <div moEsito class="form-feedback is-error" role="alert">{{ e }}</div>
+    }
     <div class="admin-modale">
       <p class="admin-nota admin-modale__anagrafica">
         Segnalata il {{ data(r.createdAt) }}

@@ -16,6 +16,9 @@ export function apiErrorMessage(err: unknown, fallback: string): string {
       return 'Impossibile raggiungere il server. Controlla la connessione.';
     }
     const message: unknown = err.error?.message;
+    // La frase standard di Nest su un guasto non previsto: è in inglese e non
+    // dice niente a chi legge.
+    if (message === 'Internal server error') return fallback;
     if (Array.isArray(message)) return message.join(' · ');
     if (typeof message === 'string') return message;
   }

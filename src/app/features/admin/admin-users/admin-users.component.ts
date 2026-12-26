@@ -116,6 +116,7 @@ export class AdminUsersComponent {
     concediData: '',
     concediNota: '',
     concediSostituisci: false,
+    concediAccorcia: false,
     // ⚠️ I campi dell'incasso in CONTANTI: il server li accetta dal 10/09/2026,
     // ma fino a oggi nessun client glieli mandava — dall'interfaccia un
     // contante non si poteva registrare affatto.
@@ -315,9 +316,14 @@ export class AdminUsersComponent {
         ? this.aInput(new Date(user.subscriptionExpiresAt))
         : '',
       avvisa: false,
-      concediData: this.aInput(this.piuGiorni(new Date(), 30)),
+      // ⚠️ Dalla scadenza ancora valida, non da oggi: con «oggi + 30» chi
+      // rinnovava in anticipo perdeva i giorni già pagati.
+      concediData: this.aInput(
+        this.piuGiorni(this.scadenzaValida(user) ?? new Date(), 30),
+      ),
       concediNota: '',
       concediSostituisci: false,
+      concediAccorcia: false,
       concediMetodo: '',
       concediImporto: '',
       concediIncassatoDa: '',
@@ -331,6 +337,7 @@ export class AdminUsersComponent {
     });
     this.erroreSospensione.set(null);
     this.erroreFascicolo.set(null);
+    this.ultimaConcessione.set(null);
     this.riallineaBaseline();
 
     this.storicoRichieste.set(null);
@@ -555,6 +562,73 @@ export class AdminUsersComponent {
     );
   }
 
+  /** La scadenza dell'iscritto, se il ruolo ne ha una e non è già passata. */
+  private scadenzaValida(user: AdminUser | null): Date | null {
+    if (!user?.subscriptionExpiresAt || !haScadenza(user.role)) return null;
+    const d = new Date(user.subscriptionExpiresAt);
+    return d > new Date() ? d : null;
+  }
+
+  /** La data scelta per la concessione, all'istante che verrà salvato. */
+  private readonly dataConcessione = computed(() => {
+    this.valori();
+    const v = this.form.controls.concediData.value;
+    return v ? new Date(this.aIso(v)) : null;
+  });
+
+  /** La nuova data finirebbe prima di quella già pagata: serve una conferma. */
+  protected readonly accorcia = computed(() => {
+    const attuale = this.scadenzaValida(this.utenteAperto());
+    const nuova = this.dataConcessione();
+    return !!attuale && !!nuova && nuova < attuale;
+  });
+
+  /** «Oggi scade il 13 gennaio 2027, con questa data scadrà il 12 febbraio.» */
+  protected readonly effettoConcessione = computed(() => {
+    const attuale = this.scadenzaValida(this.utenteAperto());
+    const nuova = this.dataConcessione();
+    const adesso = attuale
+      ? `Oggi scade il ${this.giorno(attuale)}.`
+      : 'Oggi non ha un abbonamento attivo.';
+    if (!nuova) return adesso;
+    if (attuale && this.giorno(attuale) === this.giorno(nuova))
+      return `${adesso} Con questa data non cambia.`;
+    return this.accorcia()
+      ? `${adesso} Con questa data finirebbe PRIMA, il ${this.giorno(nuova)}.`
+      : `${adesso} Con questa data scadrà il ${this.giorno(nuova)}.`;
+  });
+
+  private giorno(d: Date): string {
+    return d.toLocaleDateString('it-IT', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    });
+  }
+
+  /**
+   * La concessione appena riuscita, campo per campo. Finché il modulo dice la
+   * stessa cosa il pulsante resta spento: un secondo clic metterebbe in cassa
+   * due volte lo stesso contante.
+   */
+  private readonly ultimaConcessione = signal<string | null>(null);
+
+  protected readonly giaConcessa = computed(() => {
+    this.valori();
+    return this.ultimaConcessione() === this.chiaveConcessione();
+  });
+
+  private chiaveConcessione(): string {
+    const v = this.form.getRawValue();
+    return JSON.stringify([
+      v.concediData,
+      v.concediMetodo,
+      v.concediImporto,
+      v.concediIncassatoDa,
+      v.concediDataIncasso,
+    ]);
+  }
+
   /**
    * ⚠️ Con metodo «contanti» servono importo e incassante, e il pulsante resta
    * spento senza: il server li pretende (409 altrimenti) perché chi registra un
@@ -576,7 +650,7 @@ export class AdminUsersComponent {
 
   protected concedi(user: AdminUser): void {
     const v = this.form.getRawValue();
-    if (!v.concediData || this.salvando()) return;
+    if (!v.concediData || this.salvando() || this.giaConcessa()) return;
 
     let incasso:
       | {
@@ -616,10 +690,19 @@ export class AdminUsersComponent {
         v.concediNota.trim() || undefined,
         v.concediSostituisci,
         incasso,
+        this.accorcia() && v.concediAccorcia,
       )
       .subscribe({
         next: (updated) => {
-          this.form.patchValue({ ruolo: updated.role });
+          this.ultimaConcessione.set(this.chiaveConcessione());
+          this.form.patchValue({
+            ruolo: updated.role,
+            // La sezione «Scadenza» qui sopra mostrava ancora la data di prima.
+            scadenza: updated.subscriptionExpiresAt
+              ? this.aInput(new Date(updated.subscriptionExpiresAt))
+              : '',
+            concediAccorcia: false,
+          });
           this.esito(
             `Abbonamento ${ROLE_LABELS[updated.role]} concesso a ${user.email}.`,
             updated,

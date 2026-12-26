@@ -88,6 +88,7 @@ export class AdminUsersService {
       incassatoDa: Incassante;
       dataIncasso?: string;
     },
+    confermaAccorciamento?: boolean,
   ): Observable<AdminUser> {
     return this.http.post<AdminUser>(
       `${API}/admin/users/${id}/grant-subscription`,
@@ -111,6 +112,7 @@ export class AdminUsersService {
         ...(sostituisciRichiestaInAttesa
           ? { sostituisciRichiestaInAttesa: true }
           : {}),
+        ...(confermaAccorciamento ? { confermaAccorciamento: true } : {}),
       },
     );
   }

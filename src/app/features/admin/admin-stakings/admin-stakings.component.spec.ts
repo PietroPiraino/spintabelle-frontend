@@ -657,6 +657,32 @@ describe('AdminStakingsComponent', () => {
       expect(testo()).toContain('750,00');
       // e lo storico mostra subito il movimento appena registrato
       expect(testo()).toContain('anticipo di maggio');
+      // ⚠️ L'esito sta DENTRO la scheda: nella pagina dietro lo copre il fondale.
+      const bande = fixture.nativeElement.querySelectorAll('.form-feedback');
+      expect(bande.length).toBe(1);
+      expect(bande[0].closest('dialog .mo__esito')).not.toBeNull();
+      expect(bande[0].textContent).toContain('Movimento registrato');
+    });
+
+    it('⚠️ un movimento rifiutato si legge dentro la scheda', async () => {
+      await rispondi(pagina([riga()]));
+      await apri();
+      await digitaImporto('250');
+      await digitaCausale('anticipo di maggio');
+      const registra = [
+        ...fixture.nativeElement.querySelectorAll('button'),
+      ].find((b: HTMLButtonElement) =>
+        b.textContent?.includes('Registra movimento'),
+      ) as HTMLButtonElement;
+      registra.click();
+      http
+        .expectOne((r) => r.url === `${API}/admin/stakings/s1/movimenti`)
+        .flush({ message: 'Il registro è chiuso.' }, { status: 409, statusText: 'x' });
+      await stabilizza();
+      expect(
+        fixture.nativeElement.querySelector('dialog .mo__esito .is-error')
+          .textContent,
+      ).toContain('Il registro è chiuso.');
     });
 
     it('gli importi partono in CENTESIMI, non in euro', async () => {

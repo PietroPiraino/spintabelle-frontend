@@ -165,6 +165,18 @@ export interface RegisterPayload {
   nickname: string;
   /** Versione delle condizioni d'uso accettata nel form. */
   condizioniVersione: string;
+  /**
+   * «Email sbagliata? Correggila»: l'indirizzo della registrazione appena fatta.
+   * Con la stessa password il server sposta quell'account sull'email nuova.
+   */
+  emailPrecedente?: string;
+}
+
+export interface RegisterResult {
+  id: string;
+  email: string;
+  /** `false` = l'account c'è, ma il link di conferma non è partito. */
+  emailSent: boolean;
 }
 
 /** Tier minimo per vedere il video: USER = anteprima gratis, poi i due tier. */

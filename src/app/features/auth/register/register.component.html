@@ -1,23 +1,57 @@
 <div class="auth-page container">
-  @if (sentTo(); as email) {
-    <div class="card card--pad auth-card rise" role="status">
+  @if (creato(); as c) {
+    <div class="card card--pad auth-card rise">
       <div class="auth-card__suit" aria-hidden="true"></div>
-      <h1>Controlla la posta</h1>
-      <p class="auth-card__sub">
-        Ti abbiamo inviato un link di verifica a <strong>{{ email }}</strong>.
-        @if (perPremi()) {
-          Cliccalo per attivare l'account, poi accedi: ti riportiamo alla
-          pagina dei premi per fare le tue proposte.
-        } @else {
-          Cliccalo per attivare l'account, poi torna qui per accedere.
+      @if (c.inviata) {
+        <h1 tabindex="-1">Controlla la posta</h1>
+        <p class="auth-card__sub" role="status">
+          Ti abbiamo inviato un link di verifica a <strong>{{ c.email }}</strong>.
+          @if (perPremi()) {
+            Cliccalo per attivare l'account, poi accedi: ti riportiamo alla
+            pagina dei premi per fare le tue proposte.
+          } @else {
+            Cliccalo per attivare l'account, poi torna qui per accedere.
+          }
+        </p>
+        <p class="auth-card__sub">
+          Non lo vedi? Guarda anche nello spam. Hai 7 giorni per confermare.
+        </p>
+        <a routerLink="/login" [queryParams]="queryAccesso()" class="btn btn--primary"
+          >Vai all'accesso</a
+        >
+      } @else {
+        <h1 tabindex="-1">Account creato</h1>
+        <p class="auth-card__sub" role="alert">
+          L'email di conferma per <strong>{{ c.email }}</strong> però non è
+          partita. Rimandala da qui: senza, non puoi accedere.
+        </p>
+      }
+      <div class="auth-card__azioni">
+        <button
+          type="button"
+          class="btn"
+          [class.btn--primary]="!c.inviata"
+          [class.btn--ghost]="c.inviata"
+          [disabled]="rimandando()"
+          (click)="rimanda(c.email)"
+        >
+          {{ rimandando() ? 'Invio…' : 'Rimanda il link' }}
+        </button>
+        <button type="button" class="btn btn--ghost" (click)="correggi(c.email)">
+          Email sbagliata? Correggila
+        </button>
+      </div>
+      <div role="status" aria-live="polite">
+        @if (esitoRimando(); as e) {
+          <p
+            class="form-feedback"
+            [class.is-success]="e.ok"
+            [class.is-error]="!e.ok"
+          >
+            {{ e.testo }}
+          </p>
         }
-      </p>
-      <a routerLink="/login" [queryParams]="queryAccesso()" class="btn btn--primary"
-        >Vai all'accesso</a
-      >
-      <p class="auth-card__footer">
-        Non è arrivata? <a routerLink="/recupera-verifica">Reinvia il link</a>
-      </p>
+      </div>
     </div>
   } @else {
     <div class="card card--pad auth-card rise">
@@ -32,10 +66,6 @@
         }
       </p>
 
-      @if (error()) {
-        <div class="form-feedback is-error" role="alert">{{ error() }}</div>
-      }
-
       <form [formGroup]="form" (ngSubmit)="submit()">
         <div class="field">
           <label for="nickname">Nickname</label>
@@ -48,7 +78,9 @@
             placeholder="Il tuo nome al tavolo"
             [class.is-invalid]="form.controls.nickname.touched && form.controls.nickname.invalid"
           />
-          @if (form.controls.nickname.touched && form.controls.nickname.invalid) {
+          @if (delServer('nickname'); as m) {
+            <span class="field-error" role="alert">{{ m }}</span>
+          } @else if (form.controls.nickname.touched && form.controls.nickname.invalid) {
             <span class="field-error">
               3–24 caratteri: lettere, numeri, punto, trattino o underscore.
             </span>
@@ -66,7 +98,9 @@
             placeholder="tu@esempio.it"
             [class.is-invalid]="form.controls.email.touched && form.controls.email.invalid"
           />
-          @if (form.controls.email.touched && form.controls.email.invalid) {
+          @if (delServer('email'); as m) {
+            <span class="field-error" role="alert">{{ m }}</span>
+          } @else if (form.controls.email.touched && form.controls.email.invalid) {
             <span class="field-error">Inserisci un'email valida.</span>
           }
         </div>
@@ -128,6 +162,11 @@
             <span class="field-error">Devi accettare le condizioni per continuare.</span>
           }
         </div>
+
+        <!-- Accanto al pulsante appena premuto, non in cima alla scheda. -->
+        @if (error()) {
+          <div class="form-feedback is-error" role="alert">{{ error() }}</div>
+        }
 
         <button type="submit" class="btn btn--primary" [disabled]="loading()">
           {{ loading() ? 'Creazione account…' : 'Crea account' }}

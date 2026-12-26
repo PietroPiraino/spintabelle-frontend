@@ -13,7 +13,12 @@ import {
 } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { CONDIZIONI_VERSIONE } from '../condizioni.constants';
-import { AuthResponse, RegisterPayload, User } from '../models/api.models';
+import {
+  AuthResponse,
+  RegisterPayload,
+  RegisterResult,
+  User,
+} from '../models/api.models';
 import { roleSatisfies } from '../models/roles';
 
 /** Marca le richieste che non devono innescare il refresh automatico sul 401. */
@@ -152,8 +157,8 @@ export class AuthService {
       );
   }
 
-  register(payload: RegisterPayload): Observable<unknown> {
-    return this.http.post(`${API}/auth/register`, payload);
+  register(payload: RegisterPayload): Observable<RegisterResult> {
+    return this.http.post<RegisterResult>(`${API}/auth/register`, payload);
   }
 
   resendVerification(email: string): Observable<unknown> {
@@ -165,7 +170,14 @@ export class AuthService {
   }
 
   resetPassword(token: string, password: string): Observable<unknown> {
-    return this.http.post(`${API}/auth/reset-password`, { token, password });
+    // ⚠️ `SKIP_REFRESH`: chi recupera la password non è collegato, e un 401
+    // manderebbe l'interceptor a rinnovare una sessione che non c'è e poi
+    // all'accesso, senza una parola sul link scaduto.
+    return this.http.post(
+      `${API}/auth/reset-password`,
+      { token, password },
+      { context: new HttpContext().set(SKIP_REFRESH, true) },
+    );
   }
 
   /** Refresh condiviso: N richiamanti concorrenti → una sola chiamata HTTP. */

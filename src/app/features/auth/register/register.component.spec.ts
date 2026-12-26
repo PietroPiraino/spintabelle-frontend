@@ -1,7 +1,8 @@
 import { provideZonelessChangeDetection } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 import { CONDIZIONI_VERSIONE } from '../../../core/condizioni.constants';
 import { AuthService } from '../../../core/services/auth.service';
 import { RegisterComponent } from './register.component';
@@ -12,12 +13,20 @@ describe('RegisterComponent — la destinazione dopo il primo accesso', () => {
 
   beforeEach(async () => {
     inviati = [];
+    rimandati = [];
+    risposta = () => of({ emailSent: true });
     await TestBed.configureTestingModule({
       imports: [RegisterComponent],
       providers: [
         provideZonelessChangeDetection(),
         provideRouter([]),
-        { provide: AuthService, useValue: { register: (p: unknown) => (inviati.push(p), of({})) } },
+        {
+          provide: AuthService,
+          useValue: {
+            register: (p: unknown) => (inviati.push(p), risposta()),
+            resendVerification: (e: string) => (rimandati.push(e), of({})),
+          },
+        },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(RegisterComponent);
@@ -25,6 +34,8 @@ describe('RegisterComponent — la destinazione dopo il primo accesso', () => {
   });
 
   let inviati: unknown[] = [];
+  let rimandati: string[] = [];
+  let risposta: () => Observable<unknown>;
 
   const casella = (nome: string) =>
     el.querySelector<HTMLInputElement>(`input[formControlName="${nome}"]`)!;
@@ -91,5 +102,91 @@ describe('RegisterComponent — la destinazione dopo il primo accesso', () => {
     fixture.detectChanges();
     await registra();
     expect(vaiAllAccesso()?.getAttribute('href')).toBe('/login');
+  });
+
+  // ── Errori e ripensamenti ────────────────────────────────────────────────
+
+  const rifiuta = (status: number, error: unknown) =>
+    (risposta = () => throwError(() => new HttpErrorResponse({ status, error })));
+  const pulsante = (testo: string) =>
+    [...el.querySelectorAll('button')].find((b) => b.textContent?.includes(testo))!;
+  const clicca = async (testo: string) => {
+    pulsante(testo).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+  };
+
+  it('⚠️ nickname occupato: l’errore sta sotto il campo, col cursore sopra', async () => {
+    document.body.appendChild(el);
+    fixture.detectChanges();
+    rifiuta(409, { message: 'Questo nickname è già in uso.', campo: 'nickname' });
+    await registra();
+    const campo = el.querySelector('#nickname')!;
+    expect(campo.closest('.field')!.textContent).toContain('già in uso');
+    expect(document.activeElement).toBe(campo);
+    expect(el.querySelector('.form-feedback')).toBeNull();
+    // Correggendo il campo l'errore se ne va e il modulo torna inviabile.
+    risposta = () => of({ emailSent: true });
+    await registra();
+    expect(inviati.length).toBe(2);
+    expect(el.textContent).toContain('Controlla la posta');
+    el.remove();
+  });
+
+  it('⚠️ a registrazione riuscita si vede l’esito, non il fondo della pagina', async () => {
+    document.body.appendChild(el);
+    const cima = spyOn(window, 'scrollTo');
+    fixture.detectChanges();
+    await registra();
+    expect(cima).toHaveBeenCalled();
+    expect(document.activeElement?.textContent).toContain('Controlla la posta');
+    el.remove();
+  });
+
+  it('un guasto generico: frase italiana accanto al pulsante', async () => {
+    fixture.detectChanges();
+    rifiuta(500, { message: 'Internal server error' });
+    await registra();
+    const banda = el.querySelector('form .form-feedback')!;
+    expect(banda.textContent).toContain('Non siamo riusciti a creare l’account');
+    expect(banda.nextElementSibling?.getAttribute('type')).toBe('submit');
+  });
+
+  it('⚠️ account creato ma email non partita: lo dice e la rimanda', async () => {
+    fixture.detectChanges();
+    risposta = () => of({ emailSent: false });
+    await registra();
+    expect(el.textContent).toContain('Account creato');
+    expect(el.textContent).toMatch(/non è\s+partita/);
+    await clicca('Rimanda il link');
+    expect(rimandati).toEqual(['nuovo@bff.local']);
+    expect(el.textContent).toContain('Link rimandato');
+    expect(el.textContent).toContain('Controlla la posta');
+  });
+
+  it('⚠️ «Email sbagliata»: torna al modulo compilato e dice al server da dove spostare', async () => {
+    fixture.detectChanges();
+    await registra();
+    expect(el.textContent).toContain('spam');
+    await clicca('Email sbagliata');
+    const email = el.querySelector<HTMLInputElement>('#email')!;
+    expect(email.value).toBe('nuovo@bff.local');
+    email.value = 'giusta@bff.local';
+    email.dispatchEvent(new Event('input'));
+    el.querySelector('form')!.dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(inviati[1]).toEqual(
+      jasmine.objectContaining({
+        email: 'giusta@bff.local',
+        emailPrecedente: 'nuovo@bff.local',
+      }),
+    );
+  });
+
+  it('una registrazione normale non manda l’email precedente', async () => {
+    fixture.detectChanges();
+    await registra();
+    expect(Object.keys(inviati[0] as object)).not.toContain('emailPrecedente');
   });
 });

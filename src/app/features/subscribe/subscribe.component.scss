@@ -173,6 +173,12 @@
 }
 
 // La «✕» che chiude l'avviso su un buono rifiutato.
+// 44px dichiarati: un `.btn--sm` nudo sta sui 38.
+.subscribe__riprova {
+  min-height: 44px;
+  margin-top: 0.6rem;
+}
+
 .subscribe__error-close {
   margin-left: auto;
   border: 0;

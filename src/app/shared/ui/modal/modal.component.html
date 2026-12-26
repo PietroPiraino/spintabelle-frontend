@@ -42,6 +42,15 @@
       </button>
     </header>
 
+    <!--
+      L'esito di ciò che si fa nella scheda: fermo sotto il titolo mentre il
+      corpo scorre. ⚠️ Un messaggio messo nella pagina dietro la modale non lo
+      legge nessuno (il fondale lo copre), e uno in cima al corpo è fuori vista
+      per chi ha premuto un pulsante in fondo. Il chiamante proietta la banda
+      con `moEsito`; da vuota non occupa niente.
+    -->
+    <div class="mo__esito"><ng-content select="[moEsito]" /></div>
+
     <div class="mo__corpo">
       <ng-content />
     </div>

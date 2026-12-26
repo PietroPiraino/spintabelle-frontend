@@ -11,6 +11,7 @@ import {
   AdminHandsService,
   HandReportRow,
 } from '../../../core/services/admin-hands.service';
+import { apiErrorMessage } from '../../../core/utils/http-error';
 import { ToastService } from '../../../shared/ui/toast/toast.service';
 import { IconComponent } from '../../../shared/ui/icon/icon.component';
 import { ModalComponent } from '../../../shared/ui/modal/modal.component';
@@ -67,6 +68,8 @@ export class AdminReplayerComponent {
   private readonly api = inject(AdminHandsService);
   private readonly toast = inject(ToastService);
 
+  /** L'esito negativo di un'azione, mostrato dentro la scheda aperta. */
+  protected readonly erroreScheda = signal<string | null>(null);
   protected readonly items = signal<HandReportRow[]>([]);
   protected readonly total = signal(0);
   protected readonly page = signal(1);
@@ -214,6 +217,7 @@ export class AdminReplayerComponent {
 
   protected apri(id: string): void {
     this.aperto.set(id);
+    this.erroreScheda.set(null);
     this.conferma.set(null);
     this.motivo = '';
   }
@@ -228,17 +232,26 @@ export class AdminReplayerComponent {
   private conMotivo(fn: (m: string) => void): void {
     const m = this.motivo.trim();
     if (m.length < 3) {
-      this.toast.error('Scrivi il motivo della decisione: resta agli atti.');
+      this.erroreScheda.set('Scrivi il motivo della decisione: resta agli atti.');
       return;
     }
+    this.erroreScheda.set(null);
     fn(m);
+  }
+
+  /**
+   * ⚠️ Nella scheda e MAI con un toast: il `<dialog>` sta nel top layer e lo
+   * copre, quindi il messaggio partirebbe senza che nessuno lo legga.
+   */
+  private fallito(err: unknown): void {
+    this.erroreScheda.set(apiErrorMessage(err, 'Operazione non riuscita. Riprova.'));
   }
 
   protected rimuovi(r: HandReportRow): void {
     this.conMotivo((m) =>
       this.api.rimuovi(r.handId, m).subscribe({
         next: () => this.fatto('Mano rimossa dal pubblico.'),
-        error: () => this.toast.error('Operazione non riuscita.'),
+        error: (err: unknown) => this.fallito(err),
       }),
     );
   }
@@ -247,7 +260,7 @@ export class AdminReplayerComponent {
     this.conMotivo((m) =>
       this.api.ripristina(r.handId, m).subscribe({
         next: () => this.fatto('Mano ripristinata.'),
-        error: () => this.toast.error('Operazione non riuscita.'),
+        error: (err: unknown) => this.fallito(err),
       }),
     );
   }
@@ -268,7 +281,7 @@ export class AdminReplayerComponent {
   protected anonimizza(r: HandReportRow): void {
     this.api.anonimizza(r.handId).subscribe({
       next: () => this.fatto('Nomi sostituiti con le posizioni al tavolo.'),
-      error: () => this.toast.error('Operazione non riuscita.'),
+      error: (err: unknown) => this.fallito(err),
     });
   }
 
@@ -276,7 +289,7 @@ export class AdminReplayerComponent {
     this.conMotivo((m) =>
       this.api.accogli(r.id, m).subscribe({
         next: () => this.fatto('Segnalazione accolta e chiusa.'),
-        error: () => this.toast.error('Operazione non riuscita.'),
+        error: (err: unknown) => this.fallito(err),
       }),
     );
   }
@@ -285,7 +298,7 @@ export class AdminReplayerComponent {
     this.conMotivo((m) =>
       this.api.respingi(r.id, m).subscribe({
         next: () => this.fatto('Segnalazione respinta e chiusa.'),
-        error: () => this.toast.error('Operazione non riuscita.'),
+        error: (err: unknown) => this.fallito(err),
       }),
     );
   }

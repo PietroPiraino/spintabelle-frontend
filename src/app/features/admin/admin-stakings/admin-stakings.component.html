@@ -22,11 +22,14 @@
     (scegli)="impostaFiltro($event)"
   />
 
-  @if (feedback()) {
-    <div class="form-feedback is-success" role="status">{{ feedback() }}</div>
-  }
-  @if (error()) {
-    <div class="form-feedback is-error" role="alert">{{ error() }}</div>
+  <!-- A scheda aperta l'esito sta DENTRO la scheda: qui lo coprirebbe. -->
+  @if (!rigaAperta()) {
+    @if (feedback()) {
+      <div class="form-feedback is-success" role="status">{{ feedback() }}</div>
+    }
+    @if (error()) {
+      <div class="form-feedback is-error" role="alert">{{ error() }}</div>
+    }
   }
 
   @if (!page() && loading()) {
@@ -194,6 +197,12 @@
     taglia="larga"
     (chiusa)="chiudiModale()"
   >
+    @if (feedback()) {
+      <div moEsito class="form-feedback is-success" role="status">{{ feedback() }}</div>
+    }
+    @if (error()) {
+      <div moEsito class="form-feedback is-error" role="alert">{{ error() }}</div>
+    }
     <div [formGroup]="form" class="admin-modale">
       <div class="row stk__saldi">
         <div class="stk__saldo">
