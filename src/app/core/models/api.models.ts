@@ -518,7 +518,30 @@ export interface SubscriptionRequest {
   decisionNote?: string;
   resultingExpiresAt?: string;
   createdAt?: string;
+  /** Il codice della causale (`ABB-…`); assente sulle righe storiche. */
+  codice?: string;
+  /** In attesa, ma il pagamento non è ancora stato dichiarato. */
+  attesaPagamento?: boolean;
+  pagamentoDichiaratoAt?: string;
+  /** Quanto era stato chiesto, quando è arrivata un'altra cifra. */
+  importoAttesoEur?: number;
+  /** Solo sulla propria richiesta, finché c'è da pagare. */
+  pagamento?: DatiPagamento | null;
+  /** Solo nella coda del pannello: cosa succede approvandola. */
+  seApprovata?: { rinnovo: boolean; scadraIl: string };
 }
+
+/** Quello che serve per pagare. */
+export interface DatiPagamento {
+  importoEur: number;
+  metodo: PaymentMethod;
+  destinatario: string;
+  causale: string;
+  entroIl: string;
+}
+
+/** I filtri della coda: gli stati, più chi non ha ancora pagato. */
+export type FiltroRichieste = SubscriptionRequestStatus | 'da_pagare';
 
 /** Stato abbonamento dell'utente loggato (pagina /abbonati e account). */
 export interface MySubscription {
@@ -582,6 +605,8 @@ export interface CreateSubscriptionRequest {
   discountCode?: string;
   /** codici sconto cumulati (ri-validati lato server) */
   discountCodes?: string[];
+  /** La richiesta nasce *da pagare*: prima si blocca il prezzo, poi si paga. */
+  bloccaPrezzo?: boolean;
 }
 
 /** Esito validazione di più buoni cumulati (prezzo finale da mostrare). */

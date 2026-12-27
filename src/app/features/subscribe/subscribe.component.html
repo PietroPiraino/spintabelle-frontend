@@ -7,9 +7,9 @@
            stessa schermata competono. -->
       <h1>Diventa <span class="text-gradient">Squalo</span></h1>
       <p class="subscribe__intro">
-        Un solo abbonamento, con dentro tutta la scuola. Paghi con PayPal o Skrill e
-        invii la richiesta: la attiviamo a mano appena verificato l'incasso e ti
-        avvisiamo via email.
+        Un solo abbonamento, con dentro tutta la scuola. Blocchi il prezzo, paghi
+        con PayPal o Skrill e ci avvisi: controlliamo e ti attiviamo, con
+        un'email.
       </p>
     </header>
 
@@ -35,12 +35,36 @@
     } @else {
       @if (pending(); as p) {
         <div class="card card--pad subscribe__status">
-          <h2>Richiesta in attesa di approvazione</h2>
-          <p>
-            Hai richiesto il piano <strong>{{ p.tierLabel }}</strong> con
-            pagamento {{ p.paymentMethod === 'skrill' ? 'Skrill' : 'PayPal' }}.
-            Ti avviseremo via email appena la richiesta sarà approvata.
-          </p>
+          @if (p.pagamento; as dati) {
+            <app-pagamento [dati]="dati" (pagato)="ricevuta($event)" />
+          } @else {
+            <h2 #testaRicevuta tabindex="-1">Richiesta ricevuta</h2>
+            <p>
+              Controlliamo il pagamento e ti attiviamo: lo fa una persona, e ti
+              arriva un'email appena puoi entrare.
+            </p>
+            <dl class="subscribe__ricevuta">
+              <div><dt>Piano</dt><dd>{{ p.tierLabel }}, 30 giorni</dd></div>
+              @if (p.discountedPriceEur != null) {
+                <div>
+                  <dt>Importo</dt>
+                  <dd>{{ eur(p.discountedPriceEur) }} · {{ metodo(p) }}</dd>
+                </div>
+              }
+              @if (p.codice) {
+                <div><dt>Causale</dt><dd>{{ p.codice }}</dd></div>
+              }
+              @if (p.paymentReference) {
+                <div><dt>Transazione</dt><dd>{{ p.paymentReference }}</dd></div>
+              }
+              @if (p.pagamentoDichiaratoAt || p.createdAt; as quando) {
+                <div>
+                  <dt>Inviata il</dt>
+                  <dd>{{ quando | date: 'd MMMM, HH:mm' }}</dd>
+                </div>
+              }
+            </dl>
+          }
           @if (p.discountCodes?.length) {
             <p class="subscribe__muted subscribe__applied">
               Buoni applicati:
@@ -52,30 +76,62 @@
           @if (p.pointsSpent) {
             <p class="subscribe__muted">
               Hai usato <strong>{{ fmtPunti(p.pointsSpent) }} punti</strong>
-              @if (p.pointsDiscountEur) { (−{{ eur(p.pointsDiscountEur) }}) }
-              su questa richiesta: sono già stati scalati dal saldo e tornano
-              indietro se la richiesta viene rifiutata o ritirata.
+              @if (p.pointsDiscountEur) { (−{{ eur(p.pointsDiscountEur) }}) }.
+              I punti tornano nel saldo se la richiesta si chiude senza
+              abbonamento.
             </p>
           }
           @if (submitError()) {
             <div class="form-feedback is-error" role="alert">{{ submitError() }}</div>
           }
-          <div class="row">
+          @if (confermaRitiro()) {
+            <div class="subscribe__ritiro" role="group" aria-label="Conferma il ritiro">
+              <p>
+                <strong>Hai già pagato? Non ritirarla:</strong>
+                <a [href]="discord" target="_blank" rel="noopener">scrivici su Discord</a>.
+                Se la ritiri, buoni e punti tornano tuoi e puoi farne un'altra.
+              </p>
+              <div class="row">
+                <button
+                  type="button"
+                  class="btn btn--danger"
+                  (click)="withdraw()"
+                  [disabled]="withdrawing()"
+                >
+                  {{ withdrawing() ? 'Ritiro…' : 'Ritira lo stesso' }}
+                </button>
+                <button
+                  type="button"
+                  class="btn btn--ghost"
+                  (click)="confermaRitiro.set(false)"
+                >
+                  Tienila
+                </button>
+              </div>
+            </div>
+          } @else {
             <button
               type="button"
-              class="btn btn--ghost"
-              (click)="withdraw()"
-              [disabled]="withdrawing()"
+              class="btn btn--ghost subscribe__ritira"
+              (click)="confermaRitiro.set(true)"
             >
-              {{ withdrawing() ? 'Ritiro…' : 'Ritira richiesta' }}
+              Ritira la richiesta
             </button>
-          </div>
-          <p class="subscribe__muted">
-            Ritirando la richiesta potrai inviarne una nuova; eventuali buoni
-            riservati tornano disponibili e i punti usati tornano nel saldo.
-          </p>
+          }
         </div>
       } @else {
+        @if (erroreDati()) {
+          <div class="form-feedback is-error" role="alert">
+            Non riusciamo a leggere il tuo abbonamento.
+            <button
+              type="button"
+              class="btn btn--ghost btn--sm subscribe__riprova"
+              (click)="caricaDatiPersonali()"
+            >
+              Riprova
+            </button>
+          </div>
+        }
         @if (bloccoAbbonamento(); as motivo) {
           <div class="card card--pad subscribe__status">
             <p>{{ motivo }}</p>
@@ -91,8 +147,12 @@
               }.
             </p>
             <p class="subscribe__muted">
-              Puoi rinnovare qui sotto: i giorni nuovi si sommano a quelli che ti
-              restano.
+              @if (rinnovo(); as fino) {
+                Rinnovando adesso arrivi al {{ fino | date: 'd MMMM' }}: i giorni
+                nuovi si sommano a quelli che ti restano.
+              } @else {
+                Puoi rinnovare qui sotto.
+              }
               @if (t === 'PESCE_ROSSO') {
                 Dal rinnovo hai anche le lezioni high stakes.
               }
@@ -130,7 +190,7 @@
               [disabled]="bloccoAbbonamento() !== null"
               (click)="selectedTier() ? vaiAlPagamento() : choose(piano)"
             >
-              {{ selectedTier() ? 'Vai al pagamento' : 'Abbonati' }}
+              {{ selectedTier() ? 'Vai al pagamento' : rinnovo() ? 'Rinnova' : 'Abbonati' }}
             </button>
             <p class="subscribe__muted">
               Nessun rinnovo automatico: alla scadenza decidi tu se continuare.
@@ -148,45 +208,36 @@
             distribuiti a zig-zag (buoni | metodo / destinatario | riferimento).
           -->
           <div class="card card--pad subscribe__pay">
-            <h2 #testaPagamento tabindex="-1">Completa la richiesta</h2>
+            <h2 #testaPagamento tabindex="-1">Scegli come pagare</h2>
 
             <div class="subscribe__pay-col">
             <ol class="subscribe__steps">
               @if (effectivePrice() === 0) {
-                <!--
-                  ⚠️ «Scegli il metodo di pagamento» sta QUI, nel ramo a
-                  pagamento, e non più stampato incondizionatamente: col buono
-                  al 100% la lista chiedeva un metodo che il pannello non
-                  mostra (i campi stanno dentro `@if (effectivePrice() !== 0)`).
-                -->
                 <li>
                   @if (pointsToSpend() > 0) {
                     Coprendo tutto coi punti non c'è
                     <strong>niente da pagare</strong>:
-                    <s class="subscribe__strike">{{ eur(selectedPrice()) }}</s>
-                    <strong>0 €</strong>.
                   } @else {
                     Con questi buoni l'abbonamento è
                     <strong>in omaggio</strong>:
-                    <s class="subscribe__strike">{{ eur(selectedPrice()) }}</s>
-                    <strong>0 €</strong>, nessun pagamento richiesto.
                   }
+                  <s class="subscribe__strike">{{ eur(selectedPrice()) }}</s>
+                  <strong>0 €</strong>.
                 </li>
                 <li>Invia la richiesta: la approveremo a breve.</li>
               } @else {
-                <li>Scegli il metodo di pagamento.</li>
                 <li>
-                  Invia
+                  Usa buoni e punti, se ne hai. Da pagare:
                   @if (scontato()) {
                     <s class="subscribe__strike">{{ eur(selectedPrice()) }}</s>
                   }
-                  <strong>{{ eur(effectivePrice()) }}</strong> all'indirizzo qui
-                  sotto via {{ methodLabel() }}.
+                  <strong>{{ eur(effectivePrice()) }}</strong>.
                 </li>
                 <li>
-                  Inserisci il riferimento del pagamento e invia la richiesta:
-                  la approveremo dopo aver verificato l'incasso.
+                  Blocca il prezzo: ti diamo importo, indirizzo e causale, qui e
+                  per email. Hai 7 giorni per pagare.
                 </li>
+                <li>Paga con {{ methodLabel() }} e premi «Ho pagato».</li>
               }
             </ol>
 
@@ -355,14 +406,12 @@
                 </div>
 
                 <!--
-                  Va detto, e prima dell'invio: i punti si scalano subito, e una
-                  richiesta in attesa non scade da sola — l'unica via di rientro
-                  è il ritiro. Senza questa riga il saldo cala e non lo spiega
-                  nessuno.
+                  Va detto prima: i punti si scalano subito, e senza questa riga
+                  il saldo cala e non lo spiega nessuno.
                 -->
                 <p class="subscribe__muted subscribe__points-note">
-                  I punti vengono scalati all'invio della richiesta e tornano nel
-                  tuo saldo se la rifiutiamo o se la ritiri.
+                  I punti si scalano quando blocchi il prezzo e tornano nel tuo
+                  saldo se la richiesta si chiude senza abbonamento.
                 </p>
               </div>
             }
@@ -383,39 +432,6 @@
                   </label>
                 </div>
               </div>
-
-              <div class="field">
-                <span class="subscribe__label">Invia il pagamento a</span>
-                @if (receiverEmail(); as a) {
-                  <p class="subscribe__receiver">{{ a }}</p>
-                } @else if (erroreDati()) {
-                  <div class="form-feedback is-error" role="alert">
-                    Non riusciamo a caricare l'indirizzo a cui pagare: aspetta a
-                    inviare i soldi.
-                    <button
-                      type="button"
-                      class="btn btn--ghost btn--sm subscribe__riprova"
-                      (click)="caricaDatiPersonali()"
-                    >
-                      Riprova
-                    </button>
-                  </div>
-                } @else {
-                  <p class="subscribe__muted" role="status">Carico l'indirizzo…</p>
-                }
-              </div>
-
-              <div class="field">
-                <label for="reference">Riferimento del pagamento (consigliato)</label>
-                <input
-                  id="reference"
-                  type="text"
-                  class="input"
-                  [formControl]="reference"
-                  maxlength="200"
-                  placeholder="ID transazione o nota"
-                />
-              </div>
             }
             </div>
 
@@ -428,11 +444,11 @@
             <div class="row">
               <button
                 type="button"
-                class="btn btn--primary"
+                class="btn btn--primary subscribe__invia"
                 (click)="submit()"
-                [disabled]="mancaDestinatario() || mancanoCondizioni() || submitting() || applying() || (!!discountError() && appliedCodes().length > 0)"
+                [disabled]="mancanoCondizioni() || submitting() || applying() || (!!discountError() && appliedCodes().length > 0)"
               >
-                {{ submitting() ? 'Invio…' : 'Invia richiesta' }}
+                {{ submitting() ? 'Un momento…' : effectivePrice() === 0 ? 'Invia la richiesta' : 'Blocca il prezzo e vai al pagamento' }}
               </button>
               <button type="button" class="btn btn--ghost" (click)="cancelChoice()">
                 Annulla
@@ -495,12 +511,12 @@
       <h2 id="ab-come">Come funziona</h2>
       <ol class="subscribe__steps">
         <li>
-          <strong>Crei l'account e premi «Abbonati».</strong> Ti diciamo quanto e
-          a chi inviare.
+          <strong>Crei l'account e blocchi il prezzo.</strong> Hai 7 giorni per
+          pagare, e se cambi idea non devi niente.
         </li>
         <li>
-          <strong>Paghi con PayPal o Skrill</strong> e ci mandi la richiesta dal
-          sito.
+          <strong>Paghi con PayPal o Skrill.</strong> Importo, indirizzo e causale
+          sono pronti da copiare; poi premi «Ho pagato».
         </li>
         <li>
           <strong>Controlliamo il pagamento e ti attiviamo.</strong> Lo fa una

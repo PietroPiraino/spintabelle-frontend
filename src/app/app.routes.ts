@@ -391,10 +391,10 @@ export const routes: Routes = [
     path: 'negozio',
     loadComponent: () =>
       import('./features/shop/shop.component').then((m) => m.ShopComponent),
-    title: 'Negozio della scuola: punti BFF, buoni e gadget — Best Fish Forever',
+    title: 'Negozio della scuola: punti BFF, buoni e abbonamenti — Best Fish Forever',
     data: {
       description:
-        'Il negozio di Best Fish Forever: qui i punti BFF assegnati agli iscritti diventano buoni sconto, abbonamenti e gadget della scuola.',
+        'Il negozio di Best Fish Forever: qui i punti BFF assegnati agli iscritti diventano buoni sconto e abbonamenti.',
     },
   },
   {

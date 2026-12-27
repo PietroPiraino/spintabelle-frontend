@@ -73,23 +73,20 @@
         <details class="seo-more">
           <summary class="seo-more__sum">Continua a leggere</summary>
           <p>
-            Quello che si trova qui dentro è di tre tipi. Ci sono i
-            <strong>buoni sconto</strong>, che si applicano al rinnovo
-            dell'abbonamento e valgono per chi li ha ricevuti, una volta sola.
-            Ci sono gli <strong>abbonamenti</strong>, che si possono attivare
+            Ci sono i <strong>buoni sconto</strong>, che si applicano al rinnovo
+            dell'abbonamento e valgono per chi li ha ricevuti, una volta sola. E
+            ci sono gli <strong>abbonamenti</strong>, che si possono attivare
             direttamente coi punti invece che con un pagamento, e diventano
-            attivi subito. E ci sono i <strong>gadget</strong>: oggetti fisici
-            della scuola, spediti a casa, che si prendono coi punti oppure si
-            acquistano normalmente.
+            attivi subito.
           </p>
           <p>
-            Non è un catalogo che cambia ogni giorno: gli articoli sono pochi, e
-            quando un gadget finisce lo trovi scritto sulla sua scheda.
+            I punti si possono usare anche nella pagina dell'abbonamento, per
+            coprire una parte del prezzo: lì non serve prendere prima un buono.
           </p>
           <p>
             Il saldo, lo storico degli ordini e i buoni che possiedi stanno nel
-            tuo <strong>account</strong>. Da lì si vede anche a che punto è una
-            spedizione e quali buoni sono ancora validi.
+            tuo <strong>account</strong>. Da lì si vede anche quali buoni
+            sono ancora validi.
           </p>
         </details>
         <p class="seo-block__cta">
@@ -126,12 +123,11 @@
           </p>
         </details>
         <details class="faq__item">
-          <summary class="faq__sum"><h3 class="faq__q">I gadget si possono prendere senza punti?</h3></summary>
+          <summary class="faq__sum"><h3 class="faq__q">Meglio un buono o i punti sull'abbonamento?</h3></summary>
           <p class="faq__a">
-            Alcuni sì: dove è previsto, accanto al prezzo in punti compare anche
-            quello in euro e si sceglie come pagare. Altri esistono solo in
-            punti. La spedizione è in Italia e l'indirizzo si inserisce al
-            momento dell'ordine.
+            Se vuoi abbonarti adesso, usa i punti direttamente nella pagina
+            dell'abbonamento: non hanno scadenza e si sommano ai codici sconto. Il
+            buono serve se vuoi metterlo da parte per il prossimo rinnovo.
           </p>
         </details>
         <details class="faq__item">
@@ -146,6 +142,13 @@
     <!-- ── Buoni sconto ── -->
     <section class="shop__section">
       <h2>Buoni sconto</h2>
+      @if (auth.points() > 0) {
+        <p class="shop__consiglio">
+          Vuoi abbonarti adesso? Usa i punti direttamente in
+          <a routerLink="/abbonati">Abbonati</a>: valgono uguale, non scadono e
+          si sommano ai codici sconto.
+        </p>
+      }
       @if (catalogError()) {
         <div class="form-feedback is-error" role="alert">{{ catalogError() }}</div>
       } @else if (!catalog()) {
@@ -167,7 +170,7 @@
                 <div class="shop-card__body">
                   <h3>{{ v.label }}</h3>
                   <p class="shop-card__desc">
-                    Sconto di {{ eur(v.eurValue) }} su abbonamenti o gadget in euro.
+                    Sconto di {{ eur(v.eurValue) }} sull'abbonamento.
                   </p>
                 </div>
                 <div class="shop-card__foot">
@@ -293,7 +296,9 @@
       }
     }
 
-    <!-- ── Gadget (lista accumulata, pattern /docs) ── -->
+    <!-- ── Gadget ── ⚠️ Senza gadget la sezione non c'è: un campo di ricerca
+         sopra il vuoto sembrava un guasto. -->
+    @if (mostraGadget()) {
     <section class="shop__section">
       <div class="spread">
         <h2>Gadget</h2>
@@ -652,6 +657,7 @@
         }
       }
     </section>
+    }
     }
   </div>
 </section>

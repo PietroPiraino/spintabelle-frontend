@@ -81,15 +81,29 @@
     <!-- La richiesta in attesa: PRIMA la card diceva «Nessun abbonamento» a chi
          aveva già pagato. Il ritiro resta su /abbonati (un flusso in un posto
          solo): qui la riga vera e un rimando che dice cosa trova. -->
-    @if (pending(); as r) {
+    @if (pending()?.pagamento; as dati) {
+      <div class="accesso__pending">
+        <p><span class="pill-stato pill-stato--todo">da pagare</span></p>
+        <app-pagamento
+          [dati]="dati"
+          (pagato)="riprovaSub.emit()"
+          (sparita)="riprovaSub.emit()"
+        />
+        <a routerLink="/abbonati" class="btn btn--ghost btn--sm">
+          Vedi o ritira la richiesta
+          <app-icon name="arrow-right" [size]="14" />
+        </a>
+      </div>
+    } @else if (pending()) {
+      @let r = pending()!;
       <div class="accesso__pending">
         <p>
-          <span class="pill-stato pill-stato--wait">in attesa</span>
+          <span class="pill-stato pill-stato--wait">da verificare</span>
           Richiesta di abbonamento <strong>{{ r.tierLabel }}</strong>
           @if (r.createdAt) {
             del {{ r.createdAt | date: 'd MMM yyyy' }}
           }
-          in attesa di approvazione
+          — controlliamo il pagamento e ti attiviamo
           <span class="nota">
             {{ metodo(r) }}
             @if (dovuto(r); as d) {

@@ -6,13 +6,13 @@ import {
   CreateSubscriptionRequest,
   DiscountValidation,
   DiscountsValidation,
+  FiltroRichieste,
   Incassante,
   MySubscription,
   Paginated,
   PaymentInfo,
   SubscriptionPlans,
   SubscriptionRequest,
-  SubscriptionRequestStatus,
   SubscriptionTier,
 } from '../models/api.models';
 
@@ -73,6 +73,14 @@ export class SubscriptionsService {
     );
   }
 
+  /** «Ho pagato»: da qui la richiesta entra nella coda della scuola. */
+  dichiaraPagamento(riferimento?: string): Observable<SubscriptionRequest> {
+    return this.http.post<SubscriptionRequest>(
+      `${API}/subscriptions/pagato`,
+      riferimento ? { paymentReference: riferimento } : {},
+    );
+  }
+
   /** Ritira la propria richiesta in attesa (rilascia i buoni riservati). */
   withdraw(): Observable<SubscriptionRequest> {
     return this.http.post<SubscriptionRequest>(
@@ -84,7 +92,7 @@ export class SubscriptionsService {
   // ── Admin ──
 
   listRequests(filters?: {
-    status?: SubscriptionRequestStatus;
+    status?: FiltroRichieste;
     q?: string;
     page?: number;
     limit?: number;
@@ -100,10 +108,14 @@ export class SubscriptionsService {
     );
   }
 
-  approve(id: string): Observable<SubscriptionRequest> {
+  /** `arrivato`: la cifra ricevuta, quando non è quella chiesta. */
+  approve(
+    id: string,
+    arrivato?: { importoEur: number; motivo: string },
+  ): Observable<SubscriptionRequest> {
     return this.http.post<SubscriptionRequest>(
       `${API}/admin/subscription-requests/${id}/approve`,
-      {},
+      arrivato ?? {},
     );
   }
 

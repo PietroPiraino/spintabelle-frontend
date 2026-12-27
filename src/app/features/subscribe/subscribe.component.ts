@@ -1,4 +1,5 @@
 import { formattaEur } from '../admin/denaro';
+import { metodoPagamentoLabel } from '../admin/metodo-pagamento';
 import { DatePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -22,6 +23,7 @@ import {
   MyVoucher,
   PaymentInfo,
   PaymentMethod,
+  SubscriptionRequest,
   SubscriptionTier,
 } from '../../core/models/api.models';
 import { AuthService } from '../../core/services/auth.service';
@@ -33,6 +35,7 @@ import { SOCIAL_LINKS } from '../../core/social-links';
 import { apiErrorMessage } from '../../core/utils/http-error';
 import { quandoEsteso } from '../../shared/live/stato-sessione';
 import { CondizioniCheckComponent } from '../../shared/ui/condizioni/condizioni-check.component';
+import { PagamentoComponent } from '../../shared/ui/pagamento/pagamento.component';
 import {
   SubscribeModelComponent,
   SubscribeModelSpec,
@@ -86,6 +89,7 @@ const FAQ: readonly { q: string; a: string }[] = [
     DatePipe,
     SubscribeModelComponent,
     CondizioniCheckComponent,
+    PagamentoComponent,
   ],
   templateUrl: './subscribe.component.html',
   styleUrl: './subscribe.component.scss',
@@ -221,9 +225,6 @@ export class SubscribeComponent {
   protected readonly method = new FormControl<PaymentMethod>('paypal', {
     nonNullable: true,
   });
-  protected readonly reference = new FormControl<string>('', {
-    nonNullable: true,
-  });
   private readonly methodSig = toSignal(this.method.valueChanges, {
     initialValue: this.method.value,
   });
@@ -234,15 +235,6 @@ export class SubscribeComponent {
   protected readonly pending = computed(
     () => this.me()?.pendingRequest ?? null,
   );
-
-  /** Email destinataria del pagamento in base al metodo scelto. */
-  protected readonly receiverEmail = computed(() => {
-    const info = this.info();
-    if (!info) return '';
-    return this.methodSig() === 'skrill'
-      ? info.receivers.skrill
-      : info.receivers.paypal;
-  });
 
   protected readonly selectedPrice = computed(() => {
     const tier = this.selectedTier();
@@ -278,13 +270,27 @@ export class SubscribeComponent {
     () => this.effectivePrice() !== this.selectedPrice(),
   );
 
-  /** C'è da pagare ma non si sa a chi: la richiesta non deve partire. */
-  protected readonly mancaDestinatario = computed(
-    () => this.effectivePrice() !== 0 && !this.receiverEmail(),
-  );
-
-  /** I dati per pagare non sono arrivati: senza, si invierebbero soldi a nessuno. */
+  /** Lo stato dell'abbonamento non è arrivato. */
   protected readonly erroreDati = signal(false);
+
+  /** Fin dove si arriva rinnovando adesso; `null` per chi non è abbonato. */
+  protected readonly rinnovo = computed(() => {
+    const m = this.me();
+    const fine = m?.tier ? m.subscriptionExpiresAt : null;
+    if (!fine || new Date(fine) <= new Date()) return null;
+    const d = new Date(fine);
+    d.setDate(d.getDate() + (this.info()?.durationDays ?? 30));
+    return d;
+  });
+
+  /** «Ritira la richiesta» chiede conferma: qualcuno ha già pagato. */
+  protected readonly confermaRitiro = signal(false);
+  protected readonly metodo = (r: SubscriptionRequest) =>
+    metodoPagamentoLabel(r.paymentMethod);
+
+  private readonly schedaPagamento = viewChild(PagamentoComponent);
+  private readonly testaRicevuta =
+    viewChild<ElementRef<HTMLElement>>('testaRicevuta');
 
   protected readonly faq = FAQ;
   protected readonly discord = SOCIAL_LINKS.discord;
@@ -363,9 +369,8 @@ export class SubscribeComponent {
   }
 
   /**
-   * Destinatari del pagamento, stato dell'abbonamento e buoni.
-   * ⚠️ Un errore si dice: fino al 27/12/2026 veniva ignorato, e il pannello
-   * mostrava «Invia 79 €» con l'indirizzo vuoto.
+   * Stato dell'abbonamento, tasso dei punti e buoni. ⚠️ Un errore si dice:
+   * ignorandolo, chi ha una richiesta aperta vede «Abbonati».
    */
   protected caricaDatiPersonali(): void {
     if (!this.auth.isAuthenticated()) return;
@@ -631,7 +636,6 @@ export class SubscribeComponent {
     this.submitting.set(true);
     this.submitError.set(null);
 
-    const reference = this.reference.value.trim();
     const codes = this.appliedCodes();
     const punti = this.pointsToSpend();
     this.auth
@@ -641,7 +645,7 @@ export class SubscribeComponent {
           this.subs.createRequest({
             tier,
             paymentMethod: this.method.value,
-            paymentReference: reference || undefined,
+            bloccaPrezzo: true,
             discountCodes: codes.length ? codes : undefined,
             // Solo se > 0: un `pointsSpent: 0` inviato sempre farebbe fallire
             // l'INTERA chiamata (400 da `forbidNonWhitelisted`) contro un
@@ -654,7 +658,6 @@ export class SubscribeComponent {
         next: (request) => {
           this.submitting.set(false);
           this.selectedTier.set(null);
-          this.reference.reset('');
           this.clearDiscounts();
           this.pointsToSpend.set(0);
           // I punti sono già stati scalati: senza questa riga il gettone in
@@ -668,6 +671,7 @@ export class SubscribeComponent {
             subscriptionExpiresAt: base?.subscriptionExpiresAt ?? null,
             pendingRequest: request,
           });
+          this.vaiAllaRichiesta();
           // i buoni applicati sono ora riservati: ricarica la lista posseduti
           this.refreshVouchers();
         },
@@ -678,6 +682,25 @@ export class SubscribeComponent {
           );
         },
       });
+  }
+
+  /** «Ho pagato» è andato: la scheda di pagamento diventa la ricevuta. */
+  protected ricevuta(r: SubscriptionRequest): void {
+    const base = this.me();
+    if (base) this.me.set({ ...base, pendingRequest: r });
+    this.vaiAllaRichiesta();
+  }
+
+  /** Il pannello è sparito e la scheda è in cima: ci si porta il fuoco. */
+  private vaiAllaRichiesta(): void {
+    this.confermaRitiro.set(false);
+    afterNextRender(
+      () => {
+        this.schedaPagamento()?.mettiFuoco();
+        this.testaRicevuta()?.nativeElement.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   /**
@@ -691,8 +714,8 @@ export class SubscribeComponent {
     this.subs.withdraw().subscribe({
       next: () => {
         this.withdrawing.set(false);
+        this.confermaRitiro.set(false);
         this.selectedTier.set(null);
-        this.reference.reset('');
         this.clearDiscounts();
         this.pointsToSpend.set(0);
         // Ritirando, i punti impegnati tornano nel saldo: il gettone deve

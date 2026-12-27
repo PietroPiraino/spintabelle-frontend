@@ -265,11 +265,11 @@ describe('SubscribeComponent', () => {
     )!;
     // Mai spuntata in partenza: dev'essere una scelta.
     expect(casella.checked).toBe(false);
-    expect(button(ctx.fixture, 'Invia richiesta')!.disabled).toBe(true);
+    expect(button(ctx.fixture, 'Blocca il prezzo')!.disabled).toBe(true);
 
     casella.click();
     await ctx.fixture.whenStable();
-    button(ctx.fixture, 'Invia richiesta')!.click();
+    button(ctx.fixture, 'Blocca il prezzo')!.click();
     await ctx.fixture.whenStable();
     expect(accettazioni).toBe(1);
     ctx.http
@@ -338,7 +338,7 @@ describe('SubscribeComponent', () => {
     button(ctx.fixture, 'Usa il massimo')!.click();
     await ctx.fixture.whenStable();
     expect(text(ctx.fixture)).toMatch(/59\s€/);
-    button(ctx.fixture, 'Invia richiesta')!.click();
+    button(ctx.fixture, 'Blocca il prezzo')!.click();
     const req = ctx.http.expectOne(`${API}/subscriptions/request`);
     expect(req.request.body.pointsSpent).toBe(20_000);
     req.flush({}, { status: 500, statusText: 'x' });
@@ -364,17 +364,15 @@ describe('SubscribeComponent', () => {
     expect(el(ctx.fixture).querySelector('.subscribe__steps s')).toBeNull();
   });
 
-  it('⚠️ senza l’indirizzo a cui pagare lo dice, non invia, e si può riprovare', async () => {
+  it('⚠️ se lo stato non arriva lo dice, e si può riprovare', async () => {
     const ctx = await setup({ user: userOf(), senzaDati: true });
-    await scegli(ctx);
-    expect(text(ctx.fixture)).toContain('aspetta a inviare i soldi');
-    expect(button(ctx.fixture, 'Invia richiesta')!.disabled).toBe(true);
+    expect(text(ctx.fixture)).toContain('Non riusciamo a leggere');
     button(ctx.fixture, 'Riprova')!.click();
     ctx.http.expectOne(`${API}/subscriptions/payment-info`).flush(paymentInfo());
     ctx.http.expectOne(`${API}/subscriptions/me`).flush(mySub());
     ctx.http.expectOne(`${API}/shop/my-vouchers`).flush([]);
     await ctx.fixture.whenStable();
-    expect(button(ctx.fixture, 'Invia richiesta')!.disabled).toBe(false);
+    expect(text(ctx.fixture)).not.toContain('Non riusciamo a leggere');
   });
 
   /**
@@ -456,7 +454,7 @@ describe('SubscribeComponent', () => {
     button(ctx.fixture, 'Usa il massimo')!.click();
     await ctx.fixture.whenStable();
 
-    button(ctx.fixture, 'Invia richiesta')!.click();
+    button(ctx.fixture, 'Invia la richiesta')!.click();
     await ctx.fixture.whenStable();
 
     const req = ctx.http.expectOne(`${API}/subscriptions/request`);
@@ -482,7 +480,7 @@ describe('SubscribeComponent', () => {
     const ctx = await setup({ user: userOf() });
     await scegli(ctx);
 
-    button(ctx.fixture, 'Invia richiesta')!.click();
+    button(ctx.fixture, 'Blocca il prezzo')!.click();
     await ctx.fixture.whenStable();
 
     const req = ctx.http.expectOne(`${API}/subscriptions/request`);
@@ -518,6 +516,85 @@ describe('SubscribeComponent', () => {
     await ctx.fixture.whenStable();
     const testo = text(ctx.fixture);
     expect(testo).toContain('25.000 punti');
-    expect(testo).toContain('tornano indietro');
+    expect(testo).toContain('tornano nel saldo');
+  });
+
+  // ── Prima la richiesta, poi il pagamento ──────────────────────────────────
+
+  const DA_PAGARE = {
+    id: 'r1',
+    userId: 'u1',
+    userEmail: 'tizio@example.com',
+    tier: 'SQUALO' as const,
+    tierLabel: 'Squalo',
+    paymentMethod: 'skrill' as const,
+    status: 'pending' as const,
+    pointsSpent: 0,
+    discountedPriceEur: 59.25,
+    codice: 'ABB-7K2MQP',
+    attesaPagamento: true,
+    pagamento: {
+      importoEur: 59.25,
+      metodo: 'skrill' as const,
+      destinatario: 'scuola@example.com',
+      causale: 'ABB-7K2MQP',
+      entroIl: '2030-01-10T10:00:00.000Z',
+    },
+  };
+
+  it('bloccato il prezzo, la pagina mostra importo, indirizzo e causale da copiare', async () => {
+    const ctx = await setup({ user: userOf() });
+    await scegli(ctx);
+    button(ctx.fixture, 'Blocca il prezzo')!.click();
+    await ctx.fixture.whenStable();
+    const req = ctx.http.expectOne(`${API}/subscriptions/request`);
+    expect(req.request.body.bloccaPrezzo).toBe(true);
+    req.flush(DA_PAGARE);
+    await ctx.fixture.whenStable();
+    ctx.http.expectOne(`${API}/shop/my-vouchers`).flush([]);
+    await ctx.fixture.whenStable();
+
+    const scheda = el(ctx.fixture).querySelector('app-pagamento')!;
+    expect(scheda.textContent).toMatch(/59,25\s€/);
+    expect(scheda.textContent).toContain('scuola@example.com');
+    expect(scheda.textContent).toContain('ABB-7K2MQP');
+    expect(scheda.querySelectorAll('.pagamento__riga button').length).toBe(3);
+
+    button(ctx.fixture, 'Ho pagato')!.click();
+    ctx.http.expectOne(`${API}/subscriptions/pagato`).flush({
+      ...DA_PAGARE,
+      attesaPagamento: false,
+      pagamento: null,
+      pagamentoDichiaratoAt: '2030-01-04T10:00:00.000Z',
+    });
+    await ctx.fixture.whenStable();
+    expect(text(ctx.fixture)).toContain('Richiesta ricevuta');
+    expect(el(ctx.fixture).querySelector('app-pagamento')).toBeNull();
+    expect(text(ctx.fixture)).toContain('Skrill');
+  });
+
+  it('⚠️ il ritiro chiede conferma e ferma chi ha già pagato', async () => {
+    const ctx = await setup({ user: userOf(), me: { pendingRequest: DA_PAGARE } });
+    button(ctx.fixture, 'Ritira la richiesta')!.click();
+    await ctx.fixture.whenStable();
+    ctx.http.expectNone(`${API}/subscriptions/withdraw`);
+    expect(text(ctx.fixture)).toContain('Hai già pagato?');
+    button(ctx.fixture, 'Tienila')!.click();
+    await ctx.fixture.whenStable();
+    expect(button(ctx.fixture, 'Ritira lo stesso')).toBeFalsy();
+  });
+
+  it('chi è abbonato legge fin dove arriva rinnovando', async () => {
+    const ctx = await setup({
+      user: userOf({ role: 'SQUALO' }),
+      me: {
+        role: 'SQUALO',
+        tier: 'SQUALO',
+        subscriptionExpiresAt: '2099-12-31T12:00:00.000Z',
+      },
+    });
+    // Nelle prove il DatePipe segue la lingua predefinita (inglese).
+    expect(text(ctx.fixture)).toMatch(/30 (gennaio|January)/);
+    expect(button(ctx.fixture, 'Rinnova')).toBeTruthy();
   });
 });

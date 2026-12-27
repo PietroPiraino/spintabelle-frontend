@@ -111,6 +111,58 @@
   }
 }
 
+.subscribe__ricevuta {
+  width: 100%;
+  margin: 0;
+  border-top: 1px solid var(--line);
+
+  div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.2rem 1rem;
+    padding: 0.55rem 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  dt {
+    color: var(--text-muted);
+  }
+
+  dd {
+    margin: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+}
+
+.subscribe__ritiro {
+  display: grid;
+  gap: 0.8rem;
+  padding: 1rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+
+  a {
+    color: var(--copper-testo);
+    text-decoration: underline;
+  }
+}
+
+.subscribe__ritira {
+  align-self: flex-start;
+}
+
+.subscribe__pay .btn--sm {
+  min-height: 44px;
+}
+
+// ⚠️ L'etichetta è lunga e `.btn` non va a capo: sul telefono usciva dalla card.
+.subscribe__invia {
+  max-width: 100%;
+  white-space: normal;
+}
+
 .subscribe__info {
   max-width: 900px;
   margin: 3rem auto 0;

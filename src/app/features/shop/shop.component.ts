@@ -88,6 +88,11 @@ export class ShopComponent {
   protected readonly successMsg = signal<string | null>(null);
   protected readonly purchaseError = signal<string | null>(null);
 
+  protected readonly mostraGadget = computed(
+    () =>
+      !!this.error() || !!this.searchTerm() || (this.gadgets()?.length ?? 0) > 0,
+  );
+
   // ── Form di spedizione gadget (uno aperto alla volta) ──
   protected readonly orderingGadgetId = signal<string | null>(null);
   protected readonly shippingForm = this.fb.nonNullable.group({

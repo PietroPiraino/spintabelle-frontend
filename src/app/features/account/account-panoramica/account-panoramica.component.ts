@@ -22,6 +22,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { apiErrorMessage } from '../../../core/utils/http-error';
 import { ProssimaLiveComponent } from '../../../shared/live/prossima-live/prossima-live.component';
 import { IconComponent } from '../../../shared/ui/icon/icon.component';
+import { PagamentoComponent } from '../../../shared/ui/pagamento/pagamento.component';
 import {
   formattaEur,
   formattaFrazione,
@@ -65,7 +66,13 @@ interface Piano {
  */
 @Component({
   selector: 'app-account-panoramica',
-  imports: [DatePipe, RouterLink, IconComponent, ProssimaLiveComponent],
+  imports: [
+    DatePipe,
+    RouterLink,
+    IconComponent,
+    PagamentoComponent,
+    ProssimaLiveComponent,
+  ],
   templateUrl: './account-panoramica.component.html',
   styleUrls: ['../account-shared.scss', './account-panoramica.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

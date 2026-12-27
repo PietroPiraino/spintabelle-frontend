@@ -120,13 +120,35 @@ describe('AccountPanoramicaComponent — «Il tuo accesso», per ruolo', () => {
   it('richiesta in attesa: la riga vera, il metodo «Punti BFF» (non «PayPal») e il rimando — nessun «Scopri»', async () => {
     const ctx = await apri({ sub: ok({ ...subVuota, pendingRequest: pending }) });
     expect(ctx.testo()).toContain('Richiesta di abbonamento Squalo');
-    expect(ctx.testo()).toContain('in attesa di approvazione');
+    expect(ctx.testo()).toContain('controlliamo il pagamento');
     // ⚠️ il ternario `skrill ? 'Skrill' : 'PayPal'` avrebbe stampato «PayPal»
     expect(ctx.testo()).not.toContain('PayPal');
     expect(ctx.testo()).toContain('125.000 punti usati');
     expect(ctx.testo()).toContain('Vedi o ritira la richiesta');
     expect(ctx.testo()).not.toContain("Scopri l'abbonamento");
     expect(ctx.testo()).not.toContain('Nessun abbonamento');
+  });
+
+  it('richiesta da pagare: i dati per pagare sono qui, e «Ho pagato» fa rileggere', async () => {
+    const ctx = await apri({
+      sub: ok({
+        ...subVuota,
+        pendingRequest: {
+          ...pending,
+          attesaPagamento: true,
+          pagamento: {
+            importoEur: 79,
+            metodo: 'paypal',
+            destinatario: 'scuola@example.com',
+            causale: 'ABB-7K2MQP',
+            entroIl: '2030-01-10T10:00:00.000Z',
+          },
+        },
+      }),
+    });
+    expect(ctx.testo()).toContain('ABB-7K2MQP');
+    expect(ctx.testo()).toContain('Ho pagato');
+    expect(ctx.testo()).not.toContain('da verificare');
   });
 
   it('richiesta rifiutata: motivo in pagina + CTA', async () => {

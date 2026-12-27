@@ -318,3 +318,15 @@
   background: var(--accent-soft);
   border: 1px solid var(--accent-line);
 }
+
+.shop__consiglio {
+  margin: -0.4rem 0 1.2rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+
+  a {
+    color: var(--copper-testo);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+}

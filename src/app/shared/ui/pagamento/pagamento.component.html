@@ -1,0 +1,56 @@
+<div class="pagamento">
+  <h2 #titolo tabindex="-1" class="pagamento__titolo">Ora invia il pagamento</h2>
+  <p>
+    Il prezzo è bloccato fino al
+    <strong>{{ dati().entroIl | date: 'd MMMM' }}</strong
+    >. Copia i dati, paga con {{ metodo() }} e torna qui.
+  </p>
+
+  <dl class="pagamento__dati">
+    @for (r of righe(); track r.nome) {
+      <div class="pagamento__riga">
+        <dt>{{ r.nome }}</dt>
+        <dd>{{ r.valore }}</dd>
+        <button
+          type="button"
+          class="btn btn--ghost btn--sm"
+          [attr.aria-label]="'Copia: ' + r.nome"
+          (click)="copia(r.nome, r.copia)"
+        >
+          {{ copiato() === r.nome ? 'Copiato' : 'Copia' }}
+        </button>
+      </div>
+    }
+  </dl>
+  <p class="visually-hidden" role="status">
+    {{ copiato() ? copiato() + ' copiato' : '' }}
+  </p>
+  <p class="pagamento__nota">
+    Scrivi la causale: è così che riconosciamo il tuo pagamento. È il conto usato
+    dalla scuola, e {{ metodo() }} può mostrarti il nome di una persona.
+  </p>
+
+  <div class="field">
+    <label for="pag-rif">ID della transazione (facoltativo)</label>
+    <input
+      id="pag-rif"
+      type="text"
+      class="input"
+      maxlength="200"
+      autocomplete="off"
+      [formControl]="riferimento"
+    />
+  </div>
+
+  @if (errore()) {
+    <div class="form-feedback is-error" role="alert">{{ errore() }}</div>
+  }
+  <button
+    type="button"
+    class="btn btn--primary"
+    [attr.aria-disabled]="invio()"
+    (click)="hoPagato()"
+  >
+    {{ invio() ? 'Avviso la scuola…' : 'Ho pagato' }}
+  </button>
+</div>

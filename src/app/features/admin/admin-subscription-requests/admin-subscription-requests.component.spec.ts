@@ -102,7 +102,7 @@ describe('AdminSubscriptionRequestsComponent', () => {
         ...fixture.nativeElement.querySelectorAll('thead th'),
       ].map((h: HTMLElement) => h.textContent?.trim());
       expect(intestazioni).toContain('Da incassare');
-      expect(testo()).toContain('€99');
+      expect(testo()).toMatch(/99\s€/);
     });
 
     it('il filtro di stato è una scelta esclusiva, non quattro toggle', async () => {
@@ -113,7 +113,7 @@ describe('AdminSubscriptionRequestsComponent', () => {
         (b: HTMLElement) => b.getAttribute('aria-checked') === 'true',
       );
       expect(acceso.length).toBe(1);
-      expect(acceso[0].textContent?.trim()).toBe('In attesa');
+      expect(acceso[0].textContent?.trim()).toBe('Da verificare');
     });
 
     it('lo stato vuoto è un messaggio, non una tabella con la sola intestazione', async () => {
@@ -191,6 +191,56 @@ describe('AdminSubscriptionRequestsComponent', () => {
       const d = fixture.nativeElement.querySelector('dialog');
       expect(d).toBeTruthy();
       expect(d.textContent).toContain('Fondi insufficienti');
+    });
+
+    it('dice se è un rinnovo e fino a quando, e la causale da cercare', async () => {
+      await rispondi(
+        pagina([
+          richiesta({
+            codice: 'ABB-7K2MQP',
+            attesaPagamento: true,
+            seApprovata: { rinnovo: true, scadraIl: '2030-02-10T12:00:00.000Z' },
+          }),
+        ]),
+      );
+      expect(testo()).toContain('Da pagare');
+      comandoRiga().click();
+      await stabilizza();
+      const d = fixture.nativeElement.querySelector('dialog').textContent;
+      expect(d).toContain('Rinnovo');
+      expect(d).toContain('2030');
+      expect(d).toContain('ABB-7K2MQP');
+      expect(d).toContain('Ho pagato');
+    });
+
+    it('⚠️ una cifra diversa vuole il motivo, e parte in euro', async () => {
+      await rispondi(
+        pagina([richiesta({ paymentMethod: 'paypal', discountedPriceEur: 79 })]),
+      );
+      comandoRiga().click();
+      await stabilizza();
+      const [importo, motivo] = fixture.nativeElement.querySelectorAll(
+        '.admin-panel__row input',
+      ) as NodeListOf<HTMLInputElement>;
+      const scrivi = (i: HTMLInputElement, v: string) => {
+        i.value = v;
+        i.dispatchEvent(new Event('input'));
+      };
+      scrivi(importo, '74,50');
+      bottone('Approva')!.click();
+      await stabilizza();
+      http.expectNone((r) => r.url === `${ROTTA}/r1/approve`);
+      expect(testo()).toContain('scrivi il motivo');
+
+      scrivi(motivo, 'Commissioni PayPal');
+      bottone('Approva')!.click();
+      const req = http.expectOne((r) => r.url === `${ROTTA}/r1/approve`);
+      expect(req.request.body).toEqual({
+        importoEur: 74.5,
+        motivo: 'Commissioni PayPal',
+      });
+      req.flush(richiesta({ status: 'approved' }));
+      await rispondi(pagina([]));
     });
 
     it('su una richiesta già decisa non offre i comandi della decisione', async () => {

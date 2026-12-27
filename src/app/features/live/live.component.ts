@@ -18,6 +18,7 @@ import { apiErrorMessage } from '../../core/utils/http-error';
 import { SOCIAL_LINKS } from '../../core/social-links';
 import { CalendarioLiveComponent } from '../../shared/live/calendario-live/calendario-live.component';
 import { HeroCardsComponent } from '../../shared/ui/hero-cards/hero-cards.component';
+import { ScadenzaComponent } from '../../shared/ui/scadenza/scadenza.component';
 import { IconComponent } from '../../shared/ui/icon/icon.component';
 import {
   orologio,
@@ -30,6 +31,7 @@ import {
 @Component({
   selector: 'app-live',
   imports: [
+    ScadenzaComponent,
     DatePipe,
     RouterLink,
     HeroCardsComponent,
@@ -67,15 +69,15 @@ export class LiveComponent {
   protected readonly faq: readonly { q: string; a: string }[] = [
     {
       q: 'Come si svolgono le lezioni dal vivo?',
-      a: "In una sala interna al sito, senza installare nulla: il coach trasmette video, audio e schermo, chi partecipa può intervenire a voce e scrivere in chat. Su richiesta uno studente può condividere il proprio schermo per farsi rivedere una sessione davanti a tutti.",
+      a: 'In una sala interna al sito, senza installare nulla: il coach trasmette video, audio e schermo, chi partecipa può intervenire a voce e scrivere in chat. Su richiesta uno studente può condividere il proprio schermo per farsi rivedere una sessione davanti a tutti.',
     },
     {
       q: 'Servono Zoom, Discord o altri programmi?',
-      a: "No, la sala è una pagina del sito e funziona dal browser. La condivisione dello schermo richiede però un computer: i browser mobili non la supportano. Guardare e parlare, invece, funzionano anche da telefono.",
+      a: 'No, la sala è una pagina del sito e funziona dal browser. La condivisione dello schermo richiede però un computer: i browser mobili non la supportano. Guardare e parlare, invece, funzionano anche da telefono.',
     },
     {
       q: 'Se non posso esserci, la sessione resta disponibile?',
-      a: "Sì, quando la sessione viene registrata: la registrazione viene poi pubblicata come lezione nel catalogo, per gli abbonati. Chi entra in una sessione registrata vede un avviso e deve dare il proprio consenso prima di partecipare.",
+      a: 'Sì, quando la sessione viene registrata: la registrazione viene poi pubblicata come lezione nel catalogo, per gli abbonati. Chi entra in una sessione registrata vede un avviso e deve dare il proprio consenso prima di partecipare.',
     },
     {
       q: 'Chi può partecipare?',

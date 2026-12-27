@@ -34,6 +34,7 @@ import { CondizioniAccettaComponent } from '../../shared/ui/condizioni/condizion
 import { DivietoCopiaComponent } from '../../shared/ui/condizioni/divieto-copia.component';
 import { ModalComponent } from '../../shared/ui/modal/modal.component';
 import { frecceRadiogroup } from '../../shared/a11y/radiogroup';
+import { ScadenzaComponent } from '../../shared/ui/scadenza/scadenza.component';
 import { IconComponent } from '../../shared/ui/icon/icon.component';
 import { ToastService } from '../../shared/ui/toast/toast.service';
 import {
@@ -115,6 +116,7 @@ const GRATUITE_IN_VISTA = 4;
 @Component({
   selector: 'app-lessons',
   imports: [
+    ScadenzaComponent,
     BunnyPlayerComponent,
     DatePipe,
     RouterLink,
@@ -227,9 +229,7 @@ export class LessonsComponent {
   protected readonly totaleCatalogo = computed(() => {
     const s = this.sommario();
     if (!s) return 0;
-    return (
-      s.categorie.reduce((n, c) => n + c.count, 0) + s.senzaCategoria
-    );
+    return s.categorie.reduce((n, c) => n + c.count, 0) + s.senzaCategoria;
   });
 
   /** Categoria scelta; `null` = tutte. */
@@ -304,7 +304,8 @@ export class LessonsComponent {
   // ── La lezione del link ───────────────────────────────────────────────────
 
   protected readonly aperta = signal<LezioneAperta | null>(null);
-  private readonly cardAperta = viewChild<ElementRef<HTMLElement>>('cardAperta');
+  private readonly cardAperta =
+    viewChild<ElementRef<HTMLElement>>('cardAperta');
   /** Scarta la risposta di un link superato da quello dopo. */
   private apertaSeq = 0;
 
@@ -400,9 +401,7 @@ export class LessonsComponent {
     const tutti = this.tags();
     if (!q) return tutti;
     const sel = this.selectedTags();
-    return tutti.filter(
-      (t) => t.toLowerCase().includes(q) || sel.includes(t),
-    );
+    return tutti.filter((t) => t.toLowerCase().includes(q) || sel.includes(t));
   });
 
   // ── Intestazione dei risultati e chip dei filtri attivi ───────────────────
@@ -695,12 +694,11 @@ export class LessonsComponent {
 
   /** Il link di UNA lezione, senza i filtri di chi lo copia. */
   protected copiaLink(l: Lesson): void {
-    void copiaTesto(
-      `${window.location.origin}/lezioni/?lezione=${l.id}`,
-    ).then((ok) =>
-      ok
-        ? this.toast.success('Link della lezione copiato.')
-        : this.toast.error('Il link non si è copiato. Riprova.'),
+    void copiaTesto(`${window.location.origin}/lezioni/?lezione=${l.id}`).then(
+      (ok) =>
+        ok
+          ? this.toast.success('Link della lezione copiato.')
+          : this.toast.error('Il link non si è copiato. Riprova.'),
     );
   }
 
@@ -838,9 +836,7 @@ export class LessonsComponent {
     const cat = this.sommario()?.categorie ?? [];
     // indice 0 = «Tutte», poi le categorie nell'ordine del programma
     const corrente = this.categoria();
-    const i = corrente
-      ? cat.findIndex((c) => c.categoria === corrente) + 1
-      : 0;
+    const i = corrente ? cat.findIndex((c) => c.categoria === corrente) + 1 : 0;
     frecceRadiogroup(event, cat.length + 1, i, (j) =>
       this.setCategoria(j === 0 ? null : cat[j - 1].categoria),
     );

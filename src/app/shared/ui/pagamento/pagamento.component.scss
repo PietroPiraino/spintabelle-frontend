@@ -1,0 +1,56 @@
+.pagamento {
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
+}
+
+.pagamento__titolo {
+  font-size: clamp(1.15rem, 2.4vw, 1.4rem);
+
+  &:focus {
+    outline: none;
+  }
+}
+
+.pagamento__dati {
+  width: 100%;
+  margin: 0;
+  border-top: 1px solid var(--line);
+}
+
+.pagamento__riga {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0 1rem;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--line);
+
+  dt {
+    color: var(--text-muted);
+    font-size: 0.85rem;
+  }
+
+  // ⚠️ `anywhere`: un indirizzo email non ha spazi, e a 320px uscirebbe.
+  dd {
+    grid-row: 2;
+    margin: 0;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+
+  .btn {
+    grid-area: 1 / 2 / 3 / 3;
+    min-width: 6rem;
+    min-height: 44px;
+  }
+}
+
+.pagamento__nota {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.field {
+  width: 100%;
+}

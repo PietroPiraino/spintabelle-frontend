@@ -10,19 +10,20 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { debounceTime, distinctUntilChanged } from 'rxjs';
 import {
+  FiltroRichieste,
   Paginated,
   SubscriptionRequest,
-  SubscriptionRequestStatus,
 } from '../../../core/models/api.models';
 import { SubscriptionsService } from '../../../core/services/subscriptions.service';
 import { apiErrorMessage } from '../../../core/utils/http-error';
 import { FiltroComponent, VoceFiltro } from '../../../shared/ui/filtro/filtro.component';
 import { IconComponent } from '../../../shared/ui/icon/icon.component';
 import { ModalComponent } from '../../../shared/ui/modal/modal.component';
+import { formattaEur, parseImportoInCent } from '../denaro';
 import { metodoPagamentoLabel } from '../metodo-pagamento';
 
 const PAGE_SIZE = 25;
-type StatusFilter = 'all' | SubscriptionRequestStatus;
+type StatusFilter = 'all' | FiltroRichieste;
 
 /**
  * La coda delle richieste di abbonamento.
@@ -79,10 +80,14 @@ export class AdminSubscriptionRequestsComponent {
     return this.page()?.items.find((r) => r.id === id) ?? null;
   });
   protected readonly motivo = new FormControl('', { nonNullable: true });
+  /** La cifra arrivata, quando non è quella chiesta, e perché. */
+  protected readonly arrivato = new FormControl('', { nonNullable: true });
+  protected readonly motivoArrivato = new FormControl('', { nonNullable: true });
 
   protected readonly statusFilter = signal<StatusFilter>('pending');
   protected readonly statuses: readonly VoceFiltro<StatusFilter>[] = [
-    { valore: 'pending', etichetta: 'In attesa' },
+    { valore: 'pending', etichetta: 'Da verificare' },
+    { valore: 'da_pagare', etichetta: 'Da pagare' },
     { valore: 'approved', etichetta: 'Approvate' },
     { valore: 'rejected', etichetta: 'Rifiutate' },
     { valore: 'all', etichetta: 'Tutte' },
@@ -146,8 +151,31 @@ export class AdminSubscriptionRequestsComponent {
   protected apri(req: SubscriptionRequest): void {
     this.apertaId.set(req.id);
     this.motivo.setValue('');
+    this.arrivato.setValue('');
+    this.motivoArrivato.setValue('');
     this.error.set(null);
     this.feedback.set(null);
+  }
+
+  /** `undefined` se è arrivata la cifra chiesta; `null` se c'è un errore. */
+  private leggiArrivato(
+    req: SubscriptionRequest,
+  ): { importoEur: number; motivo: string } | null | undefined {
+    const testo = this.arrivato.value.trim();
+    if (!testo) return undefined;
+    const cent = parseImportoInCent(testo);
+    if (cent === null || cent <= 0) {
+      this.error.set('L’importo arrivato non è una cifra valida.');
+      return null;
+    }
+    const importoEur = cent / 100;
+    if (importoEur === this.daIncassare(req)) return undefined;
+    const motivo = this.motivoArrivato.value.trim();
+    if (motivo.length < 3) {
+      this.error.set('È una cifra diversa da quella chiesta: scrivi il motivo.');
+      return null;
+    }
+    return { importoEur, motivo };
   }
 
   protected chiudi(): void {
@@ -156,10 +184,12 @@ export class AdminSubscriptionRequestsComponent {
 
   protected approve(req: SubscriptionRequest): void {
     if (this.actingId()) return;
-    this.actingId.set(req.id);
     this.error.set(null);
+    const arrivato = this.leggiArrivato(req);
+    if (arrivato === null) return;
+    this.actingId.set(req.id);
     this.feedback.set(null);
-    this.api.approve(req.id).subscribe({
+    this.api.approve(req.id, arrivato).subscribe({
       next: (updated) => {
         this.actingId.set(null);
         this.chiudi();
@@ -214,9 +244,19 @@ export class AdminSubscriptionRequestsComponent {
     return r.discountedPriceEur ?? r.listPriceEur ?? null;
   }
 
-  protected statusLabel(s: SubscriptionRequestStatus): string {
-    if (s === 'pending') return 'In attesa';
-    return s === 'approved' ? 'Approvata' : 'Rifiutata';
+  protected readonly eur = formattaEur;
+
+  protected stato(r: SubscriptionRequest): { nome: string; tono: string } {
+    switch (r.status) {
+      case 'pending':
+        return r.attesaPagamento
+          ? { nome: 'Da pagare', tono: 'neutro' }
+          : { nome: 'Da verificare', tono: 'attesa' };
+      case 'approved':
+        return { nome: 'Approvata', tono: 'ok' };
+      case 'rejected':
+        return { nome: 'Rifiutata', tono: 'spento' };
+    }
   }
 
   protected tierLabel(r: SubscriptionRequest): string {

@@ -89,12 +89,8 @@
                   }
                 </td>
                 <td>
-                  <span
-                    class="badge"
-                    [class.badge--free]="req.status === 'pending'"
-                    [class.badge--tag]="req.status !== 'pending'"
-                  >
-                    {{ statusLabel(req.status) }}
+                  <span class="admin-stato" [attr.data-tono]="stato(req).tono">
+                    {{ stato(req).nome }}
                   </span>
                 </td>
                 <!--
@@ -103,8 +99,8 @@
                   nella riga — bisognava leggere quattro paragrafi di meta.
                 -->
                 <td class="is-num">
-                  @if (daIncassare(req); as eur) {
-                    €{{ eur }}
+                  @if (daIncassare(req); as importo) {
+                    {{ eur(importo) }}
                   } @else {
                     <span class="is-vuota">—</span>
                   }
@@ -183,12 +179,18 @@
         </div>
         <div>
           <dt>Stato</dt>
-          <dd>{{ statusLabel(req.status) }}</dd>
+          <dd>{{ stato(req).nome }}</dd>
         </div>
         <div>
           <dt>Metodo</dt>
           <dd>{{ methodLabel(req.paymentMethod) }}</dd>
         </div>
+        @if (req.codice) {
+          <div>
+            <dt>Causale</dt>
+            <dd>{{ req.codice }}</dd>
+          </div>
+        }
         @if (req.createdAt) {
           <div>
             <dt>Richiesta il</dt>
@@ -197,17 +199,40 @@
         }
       </dl>
 
+      @if (req.seApprovata; as poi) {
+        <p>
+          <strong>{{ poi.rinnovo ? 'Rinnovo' : 'Nuovo abbonamento' }}</strong
+          >: approvando, scadrà il
+          <strong>{{ poi.scadraIl | date: 'd MMMM yyyy' }}</strong
+          >.
+        </p>
+      }
+      @if (req.attesaPagamento) {
+        <p class="admin-nota">
+          Non ha ancora premuto «Ho pagato». Approvala solo se i soldi sono già
+          arrivati: altrimenti si chiude da sola dopo 7 giorni.
+        </p>
+      }
+
       <details class="admin-modale__sez" open>
         <summary class="admin-modale__sum">Il conto</summary>
         <div class="admin-modale__corpo">
           @if (daIncassare(req) !== null) {
             <p>
-              <strong>Da incassare: €{{ daIncassare(req) }}</strong>
+              <strong
+                >{{ req.status === 'approved' ? 'Incassati' : 'Da incassare' }}:
+                {{ eur(daIncassare(req)!) }}</strong
+              >
+              @if (req.importoAttesoEur != null) {
+                <span class="admin-item__meta">
+                  · chiesti {{ eur(req.importoAttesoEur) }}
+                </span>
+              }
               @if (
                 req.listPriceEur != null && req.listPriceEur !== daIncassare(req)
               ) {
                 <span class="admin-item__meta">
-                  · listino €{{ req.listPriceEur }}
+                  · listino {{ eur(req.listPriceEur) }}
                 </span>
               }
             </p>
@@ -217,7 +242,7 @@
             @if (req.pointsSpent) {
               <p class="admin-nota">
                 Punti BFF: {{ fmtPunti(req.pointsSpent) }} pt
-                @if (req.pointsDiscountEur) { (−€{{ req.pointsDiscountEur }}) }
+                @if (req.pointsDiscountEur) { (−{{ eur(req.pointsDiscountEur) }}) }
               </p>
             }
           } @else {
@@ -246,6 +271,44 @@
       }
       @if (req.status === 'rejected' && req.decisionNote) {
         <p class="admin-nota">Motivo del rifiuto: {{ req.decisionNote }}</p>
+      }
+
+      @if (
+        req.status === 'pending' &&
+        (req.paymentMethod === 'paypal' || req.paymentMethod === 'skrill') &&
+        daIncassare(req)
+      ) {
+        <details class="admin-modale__sez">
+          <summary class="admin-modale__sum">È arrivata una cifra diversa</summary>
+          <div class="admin-modale__corpo">
+            <div class="admin-panel__row">
+              <label class="field">
+                Importo arrivato (€)
+                <input
+                  type="text"
+                  inputmode="decimal"
+                  class="input"
+                  autocomplete="off"
+                  aria-describedby="rq-arrivato-aiuto"
+                  [formControl]="arrivato"
+                />
+              </label>
+              <label class="field">
+                Motivo
+                <input
+                  type="text"
+                  class="input"
+                  maxlength="300"
+                  [formControl]="motivoArrivato"
+                />
+              </label>
+              <p id="rq-arrivato-aiuto" class="admin-panel__aiuto">
+                Lascia vuoto se sono arrivati {{ eur(daIncassare(req)!) }}. La
+                cifra che scrivi è quella che entra nei conteggi.
+              </p>
+            </div>
+          </div>
+        </details>
       }
 
       @if (req.status === 'pending') {
