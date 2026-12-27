@@ -2,7 +2,9 @@ import {
   ChangeDetectionStrategy,
   Component,
   HostListener,
+  DOCUMENT,
   computed,
+  effect,
   inject,
   signal,
 } from '@angular/core';
@@ -15,6 +17,12 @@ interface NavLink {
   label: string;
   /** mostra un micro-badge "Nuovo" finché la voce è una novità */
   isNew?: boolean;
+  /** solo per chi ha fatto l'accesso */
+  soloDentro?: boolean;
+  /** un filetto sopra: comincia un altro genere di voci */
+  stacco?: boolean;
+  /** `path` è un indirizzo fuori dal sito */
+  esterna?: boolean;
 }
 
 interface NavGroup {
@@ -23,6 +31,7 @@ interface NavGroup {
   children: NavLink[];
 }
 
+import { SOCIAL_LINKS } from '../../../core/social-links';
 import { IconComponent } from '../../ui/icon/icon.component';
 
 @Component({
@@ -60,19 +69,17 @@ export class HeaderComponent {
     {
       id: 'studia',
       label: 'Studia',
+      // Prima le tre cose che si fanno, poi gli strumenti, poi la lettura.
       children: [
         { path: '/lezioni', label: 'Lezioni' },
-        // ⚠️ `isNew` spostato agli Awards il 30/10/2026: il flag e' UNO e si
-        // muove a mano.
-        { path: '/replayer', label: 'Replayer' },
-        // ⚠️ /mie-mani era raggiungibile SOLO da /replayer (14/09/2026): la
-        // libreria di chi ha caricato delle mani non aveva una porta nel menu.
-        { path: '/mie-mani', label: 'Le mie mani' },
-        { path: '/docs', label: 'Docs' },
-        { path: '/simulatore-varianza', label: 'Simulatore varianza' },
-        { path: '/tabelle', label: 'Tabelle' },
-        { path: '/glossario', label: 'Glossario' },
         { path: '/allenamento', label: 'Allenamento' },
+        { path: '/tabelle', label: 'Tabelle' },
+        { path: '/replayer', label: 'Replayer' },
+        { path: '/mie-mani', label: 'Le mie mani', soloDentro: true },
+        { path: '/simulatore-varianza', label: 'Simulatore varianza' },
+        { path: '/docs', label: 'Materiali' },
+        { path: '/guide', label: 'Guide', stacco: true },
+        { path: '/glossario', label: 'Glossario' },
       ],
     },
     {
@@ -82,10 +89,15 @@ export class HeaderComponent {
         // ⚠️ `isNew` e' un flag che si sposta A MANO: oggi non sta su nessuna
         // voce. Replayer, guide, Negozio e Awards ce l'hanno avuto (gli Awards
         // sono saliti fra le voci dirette il 10/11/2026).
-        { path: '/affiliazioni', label: 'Affiliazioni' },
-        { path: '/negozio', label: 'Negozio' },
-        { path: '/guide', label: 'Guide' },
         { path: '/chi-siamo', label: 'Chi siamo' },
+        { path: '/negozio', label: 'Negozio' },
+        { path: '/affiliazioni', label: 'Affiliazioni' },
+        {
+          path: SOCIAL_LINKS.discord,
+          label: 'Scrivici su Discord',
+          esterna: true,
+          stacco: true,
+        },
       ],
     },
   ];
@@ -112,6 +124,12 @@ export class HeaderComponent {
   protected readonly pointsFmt = computed(() =>
     new Intl.NumberFormat('it-IT', { useGrouping: true }).format(this.auth.points()),
   );
+
+  constructor() {
+    // Col pannello del telefono aperto la pagina sotto non deve scorrere.
+    const radice = inject(DOCUMENT).documentElement;
+    effect(() => radice.classList.toggle('is-menu', this.menuOpen()));
+  }
 
   protected toggleMenu(): void {
     this.menuOpen.update((open) => !open);

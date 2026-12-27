@@ -18,6 +18,77 @@ const API = environment.API_URL;
  * guardie leggono il ramo ANONIMO di /allenamento (506 parole, un solo h1,
  * canonical), cioè l'unica metà che questo lotto non tocca.
  */
+describe('DrillConfigComponent — dal link di una situazione', () => {
+  async function apri(link: Record<string, string>) {
+    await TestBed.configureTestingModule({
+      imports: [DrillConfigComponent],
+      providers: [
+        provideZonelessChangeDetection(),
+        provideRouter([{ path: 'allenamento/sessione', children: [] }]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(DrillConfigComponent);
+    for (const [k, v] of Object.entries(link)) fixture.componentRef.setInput(k, v);
+    const http = TestBed.inject(HttpTestingController);
+    TestBed.inject(AuthService).user.set({
+      id: 'u1',
+      email: 'qa@bestfishforever.it',
+      role: 'USER',
+      verified: true,
+    });
+    fixture.detectChanges();
+    http.expectOne(`${API}/preflop/meta`).flush({
+      formats: [
+        { format: 'spin', depths: ['5', '10', '25'] },
+        { format: 'husng', depths: ['10'] },
+      ],
+      depths: [],
+    });
+    http.expectOne(`${API}/drills/options`).flush({
+      combos: [
+        { format: 'spin', depth: '10', position: 'BTN', spotType: 'OPEN' },
+        { format: 'husng', depth: '10', position: 'SB', spotType: 'OPEN' },
+        { format: 'husng', depth: '10', position: 'BB', spotType: 'VS_ALLIN' },
+      ],
+    });
+    http.expectOne(`${API}/drills/presets`).flush([]);
+    http
+      .expectOne(`${API}/drills/stats`)
+      .flush({ totalAnswered: 0, buckets: [], worstBuckets: [] });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('.dc__riepilogo-azioni .btn--primary')!
+      .click();
+    await fixture.whenStable();
+    const req = http.expectOne(`${API}/drills/sessions`);
+    const corpo = req.request.body as Record<string, unknown>;
+    req.flush({ id: 's1', questionsPerSession: 20 });
+    http.expectOne(`${API}/drills/sessions/s1/next`).flush({ finished: true });
+    return corpo;
+  }
+
+  it('parte dalla situazione del link', async () => {
+    const corpo = await apri({
+      formato: 'husng',
+      stack: '10',
+      posizione: 'SB',
+      situazione: 'OPEN',
+    });
+    expect(corpo['formats']).toEqual(['husng']);
+    expect(corpo['depths']).toEqual(['10']);
+    expect(corpo['positions']).toEqual(['SB']);
+    expect(corpo['spotTypes']).toEqual(['OPEN']);
+  });
+
+  it('⚠️ un formato inventato si ignora e si parte dallo Spin & Go', async () => {
+    const corpo = await apri({ formato: 'omaha', stack: '10' });
+    expect(corpo['formats']).toEqual(['spin']);
+  });
+});
+
 describe('DrillConfigComponent — costruttore e percorsi', () => {
   let fixture: ComponentFixture<DrillConfigComponent>;
   let http: HttpTestingController;

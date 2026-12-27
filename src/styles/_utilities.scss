@@ -730,6 +730,13 @@ html.is-modale {
   overflow: hidden;
 }
 
+// Il pannello del menu sul telefono (sopra i 1024px il menu è una barra).
+@media (max-width: 1024px) {
+  html.is-menu {
+    overflow: hidden;
+  }
+}
+
 // ── Elenchi a righe: `.lista-righe` / `.riga` ─────────────────────────────────
 //
 // La riga di un elenco applicativo (un buono, un ordine, un movimento, una

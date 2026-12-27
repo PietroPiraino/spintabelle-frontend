@@ -8,6 +8,10 @@ import {
   input,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import {
+  Passo,
+  ProssimoPassoComponent,
+} from '../../../shared/ui/prossimo-passo/prossimo-passo.component';
 import type { PreflopNode } from '../../../core/models/api.models';
 import { SeoService } from '../../../core/services/seo.service';
 import {
@@ -36,7 +40,7 @@ const ID_LD = ['ld-situazione', 'ld-situazione-faq', 'ld-situazione-briciole'];
  */
 @Component({
   selector: 'app-situazione',
-  imports: [RouterLink, RangeGridComponent],
+  imports: [RouterLink, RangeGridComponent, ProssimoPassoComponent],
   templateUrl: './situazione.component.html',
   styleUrl: './situazione.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -95,7 +99,7 @@ export class SituazioneComponent {
     );
   });
   /** I query param con cui il visualizzatore apre esattamente questo nodo. */
-  protected readonly paramViewer = computed(() => {
+  protected readonly paramViewer = computed((): Record<string, string> => {
     const n = this.nodo();
     if (!n) return {};
     return {
@@ -103,6 +107,31 @@ export class SituazioneComponent {
       stack: n.depth_label,
       ...(n.preflop_actions ? { azioni: n.preflop_actions } : {}),
     };
+  });
+
+  /** Stessa tabella nel visualizzatore, e la stessa decisione in allenamento. */
+  protected readonly passi = computed<Passo[]>(() => {
+    const n = this.nodo();
+    const s = this.situazione();
+    if (!n || !s) return [];
+    return [
+      {
+        etichetta: 'Apri questa tabella',
+        percorso: '/tabelle',
+        params: this.paramViewer(),
+      },
+      {
+        etichetta: 'Allenati su questa situazione',
+        percorso: '/allenamento',
+        params: {
+          formato: n.format,
+          stack: n.depth_label,
+          posizione: s.posizione,
+          // nel catalogo c'è al massimo un rilancio: l'all-in di chi precede
+          situazione: n.preflop_actions.includes('R') ? 'VS_OPEN' : 'OPEN',
+        },
+      },
+    ];
   });
 
   constructor() {

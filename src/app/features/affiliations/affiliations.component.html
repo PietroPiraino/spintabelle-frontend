@@ -52,7 +52,7 @@
           >
             Accedi per vedere le sale disponibili
           </a>
-          <a class="btn btn--ghost" routerLink="/registrazione">Registrati</a>
+          <a class="btn btn--ghost" routerLink="/registrazione" [queryParams]="{ redirect: '/affiliazioni' }">Registrati</a>
         </div>
         @if (!auth.ready()) {
           <p class="gate__hint">Stiamo verificando la tua sessione…</p>

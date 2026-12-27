@@ -41,6 +41,12 @@
             </figcaption>
           </figure>
 
+          <app-prossimo-passo
+            titolo="E l'EV di ogni mano?"
+            testo="Best Fish Forever è la scuola italiana di poker per Spin & Go e Twister. Con l'account gratuito apri questa tabella con l'EV di ogni mano e tutte le azioni successive."
+            [passi]="passi()"
+          />
+
           <div class="sit__testo">
             @for (p of paragrafi(); track $index) {
               <p>{{ p }}</p>

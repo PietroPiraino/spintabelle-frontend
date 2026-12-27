@@ -9,6 +9,10 @@ import {
   input,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import {
+  Passo,
+  ProssimoPassoComponent,
+} from '../../shared/ui/prossimo-passo/prossimo-passo.component';
 import { SeoService } from '../../core/services/seo.service';
 import { VOCI, Voce, voceBySlug } from './glossario.data';
 
@@ -17,12 +21,17 @@ const ID_SET = `${SITE}/glossario/#set`;
 
 @Component({
   selector: 'app-glossario-detail',
-  imports: [RouterLink, DatePipe],
+  imports: [RouterLink, DatePipe, ProssimoPassoComponent],
   templateUrl: './glossario-detail.component.html',
   styleUrl: './glossario-detail.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GlossarioDetailComponent {
+  protected readonly passi: readonly Passo[] = [
+    { etichetta: 'Allenati adesso', percorso: '/allenamento' },
+    { etichetta: 'Apri le tabelle', percorso: '/tabelle' },
+  ];
+
   private readonly seo = inject(SeoService);
   private readonly destroyRef = inject(DestroyRef);
 

@@ -14,6 +14,8 @@ import {
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { PASSO_NEWS } from '../../../shared/ui/prossimo-passo/passo-news';
+import { ProssimoPassoComponent } from '../../../shared/ui/prossimo-passo/prossimo-passo.component';
 import { News } from '../../../core/models/api.models';
 import { AI_DISCLOSURE, ID_DATI_ARTICOLO } from '../../../core/news.constants';
 import { NewsService } from '../../../core/services/news.service';
@@ -85,12 +87,19 @@ const SITE = 'https://bestfishforever.it';
  */
 @Component({
   selector: 'app-news-detail',
-  imports: [RouterLink, DatePipe, IconComponent, MarkdownComponent],
+  imports: [
+    RouterLink,
+    DatePipe,
+    IconComponent,
+    MarkdownComponent,
+    ProssimoPassoComponent,
+  ],
   templateUrl: './news-detail.component.html',
   styleUrl: './news-detail.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class NewsDetailComponent {
+  protected readonly passo = PASSO_NEWS;
   private readonly newsApi = inject(NewsService);
   private readonly seo = inject(SeoService);
   private readonly toast = inject(ToastService);

@@ -89,6 +89,27 @@ describe('VerifyEmailComponent — dopo la conferma, la strada per i premi', () 
     expect(primario()?.textContent?.trim()).toBe('Accedi ora');
   });
 
+  it('la pagina da cui ci si era registrati vince sull’invito ai premi', async () => {
+    fixture.componentRef.setInput('esito', 'ok');
+    fixture.componentRef.setInput('dove', '/tabelle?stack=10');
+    await rendi();
+    http.expectOne(EDIZIONE).flush(edizione('VOTO'));
+    await rendi();
+    expect(primario()?.textContent?.trim()).toBe('Accedi e apri le tabelle');
+    expect(primario()?.getAttribute('href')).toBe(
+      '/login?redirect=%2Ftabelle%3Fstack%3D10',
+    );
+  });
+
+  it('⚠️ una destinazione esterna nel link si ignora', async () => {
+    fixture.componentRef.setInput('esito', 'ok');
+    fixture.componentRef.setInput('dove', '//sito-altrui.example/tabelle');
+    await rendi();
+    http.expectOne(EDIZIONE).flush(edizione('CONTATTI'));
+    await rendi();
+    expect(primario()?.getAttribute('href')).toBe('/login');
+  });
+
   it('a verifica fallita non chiama l’API dei premi', async () => {
     fixture.componentRef.setInput('esito', 'errore');
     await rendi();

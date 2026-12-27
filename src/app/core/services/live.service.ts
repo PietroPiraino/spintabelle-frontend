@@ -29,8 +29,15 @@ export class LiveService {
   }
 
   /** La prossima lezione in sala, senza account: niente titolo né id. */
-  prossima(): Observable<{ prossima: ProssimaLivePubblica | null }> {
-    return this.http.get<{ prossima: ProssimaLivePubblica | null }>(
+  prossima(): Observable<{
+    prossima: ProssimaLivePubblica | null;
+    /** Le prossime tre date in sala, solo l'inizio. */
+    date?: string[];
+  }> {
+    return this.http.get<{
+      prossima: ProssimaLivePubblica | null;
+      date?: string[];
+    }>(
       `${API}/live/prossima`,
     );
   }

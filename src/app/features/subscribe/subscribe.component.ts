@@ -3,6 +3,7 @@ import { DatePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
   afterNextRender,
@@ -24,9 +25,13 @@ import {
   SubscriptionTier,
 } from '../../core/models/api.models';
 import { AuthService } from '../../core/services/auth.service';
+import { LiveService } from '../../core/services/live.service';
+import { SeoService } from '../../core/services/seo.service';
 import { ShopService } from '../../core/services/shop.service';
 import { SubscriptionsService } from '../../core/services/subscriptions.service';
+import { SOCIAL_LINKS } from '../../core/social-links';
 import { apiErrorMessage } from '../../core/utils/http-error';
+import { quandoEsteso } from '../../shared/live/stato-sessione';
 import { CondizioniCheckComponent } from '../../shared/ui/condizioni/condizioni-check.component';
 import {
   SubscribeModelComponent,
@@ -38,7 +43,39 @@ const VANTAGGI: readonly string[] = [
   '2 lezioni dal vivo a settimana: una di teoria e una di review',
   'Tutto l’archivio video, low e high stakes',
   'I materiali della sezione Docs riservati agli abbonati',
-  'Tabelle GTO e allenamento',
+  'I canali Discord riservati agli abbonati',
+];
+
+/**
+ * ⚠️ Una sorgente sola per il testo a schermo e per i dati strutturati. Limiti e
+ * recesso ripetono i punti 4 e 5 delle condizioni d'uso: se cambiano là, vanno
+ * cambiati qui.
+ */
+const FAQ: readonly { q: string; a: string }[] = [
+  {
+    q: 'Posso provare prima di pagare?',
+    a: 'Sì. Con l’account gratuito hai le tabelle preflop, l’allenamento e il Replayer, e guardi alcune lezioni dei coach. Non serve inserire alcun metodo di pagamento.',
+  },
+  {
+    q: 'Si rinnova da solo?',
+    a: 'No. L’abbonamento dura 30 giorni e alla scadenza si ferma: nessun addebito automatico. Se rinnovi prima, i giorni nuovi si sommano a quelli che ti restano.',
+  },
+  {
+    q: 'Posso ripensarci?',
+    a: 'Sì, entro 14 giorni dalla richiesta e senza spiegare il motivo: basta scriverci. Se nel frattempo l’hai usato, tratteniamo la parte dei giorni goduti e ti restituiamo il resto, con lo stesso mezzo con cui hai pagato.',
+  },
+  {
+    q: 'C’è un limite alle lezioni che posso guardare?',
+    a: 'L’archivio è tutto aperto, ma le lezioni nuove si aprono fino a 10 in 24 ore e 40 in 30 giorni: serve a proteggerlo da chi lo copia. Rivedere una lezione già aperta non conta.',
+  },
+  {
+    q: 'Da dove comincio?',
+    a: 'Dalle lezioni della categoria «Fondamentali» e dalla prima lezione dal vivo in calendario. Le tabelle e l’allenamento servono a fissare quello che hai visto.',
+  },
+  {
+    q: 'Cosa succede quando scade?',
+    a: 'Si chiudono le lezioni, le live e i materiali per gli abbonati. L’account resta, con le tabelle, l’allenamento e tutti i tuoi risultati, e puoi tornare quando vuoi.',
+  },
 ];
 
 @Component({
@@ -59,6 +96,10 @@ export class SubscribeComponent {
   private readonly shop = inject(ShopService);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly live = inject(LiveService);
+  private readonly seo = inject(SeoService);
+
+  private readonly lezioni = signal<number | null>(null);
 
   /** Sessione attiva: guida la UI (form d'acquisto vs CTA login). */
   protected readonly isAuth = this.auth.isAuthenticated;
@@ -245,8 +286,51 @@ export class SubscribeComponent {
   /** I dati per pagare non sono arrivati: senza, si invierebbero soldi a nessuno. */
   protected readonly erroreDati = signal(false);
 
+  protected readonly faq = FAQ;
+  protected readonly discord = SOCIAL_LINKS.discord;
+
+  protected readonly confronto = computed(() => {
+    const n = this.lezioni();
+    return [
+      { cosa: 'Tabelle preflop', gratis: 'Tutte', abbonato: 'Tutte' },
+      { cosa: 'Allenamento preflop', gratis: 'Sì', abbonato: 'Sì' },
+      { cosa: 'Replayer delle tue mani', gratis: 'Sì', abbonato: 'Sì, con più spazio' },
+      {
+        cosa: 'Lezioni video',
+        gratis: 'Alcune',
+        abbonato: n ? `Tutte, oltre ${n}` : 'Tutte',
+      },
+      { cosa: 'Lezioni dal vivo', gratis: '', abbonato: '2 a settimana' },
+      { cosa: 'Materiali da scaricare', gratis: 'Solo i gratuiti', abbonato: 'Tutti' },
+      { cosa: 'Canali Discord riservati', gratis: '', abbonato: 'Sì' },
+    ];
+  });
+
+  /** Le prossime tre date in sala; `null` finché non si sa. */
+  protected readonly date = signal<string[] | null>(null);
+  protected readonly quando = (iso: string) => {
+    const t = quandoEsteso(iso, Date.now());
+    return t.charAt(0).toUpperCase() + t.slice(1);
+  };
+
   constructor() {
     this.load();
+    afterNextRender(() =>
+      this.live.prossima().subscribe({
+        next: (r) => this.date.set(r.date ?? []),
+        error: () => this.date.set([]),
+      }),
+    );
+    this.seo.setJsonLd('ld-abbonati-faq', {
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: FAQ.map((f) => ({
+        '@type': 'Question',
+        name: f.q,
+        acceptedAnswer: { '@type': 'Answer', text: f.a },
+      })),
+    });
+    inject(DestroyRef).onDestroy(() => this.seo.removeJsonLd('ld-abbonati-faq'));
   }
 
   protected load(): void {
@@ -259,6 +343,7 @@ export class SubscribeComponent {
     // utenti autenticati.
     this.subs.plans().subscribe({
       next: (plans) => {
+        this.lezioni.set(plans.lezioni ?? null);
         if (!this.me()) {
           this.info.set({ ...plans, receivers: { paypal: '', skrill: '' } });
         }

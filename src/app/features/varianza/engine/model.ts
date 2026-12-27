@@ -79,6 +79,24 @@ export function effectiveRake(s: PayoutStructure): number {
   return (s.players * base - sumFM) / (s.players * base);
 }
 
+/**
+ * Gli EV-chip per partita che danno quel ritorno medio (0 = in pari, rake
+ * compresa). Il ritorno è lineare nella probabilità di arrivare primo, quindi
+ * bastano due punti.
+ */
+export function chipsPerRitorno(
+  s: PayoutStructure,
+  ritorno: number,
+  rel2: number,
+  rel3: number,
+): number {
+  const ev = (pct1: number) =>
+    buildCombined(s, fillFinish(pct1, rel2, rel3)).evPerGame;
+  const [a, b] = [ev(30), ev(40)];
+  const pct1 = 30 + (10 * (ritorno - a)) / (b - a);
+  return chipsFromWinRate(pct1, weightedAvgStack(s), s.players);
+}
+
 /** Distribuzione combinata pronta per il campionamento Monte Carlo. */
 export interface CombinedDist {
   /** CDF cumulativa crescente (ultima ≈ 1), lunghezza = places. */

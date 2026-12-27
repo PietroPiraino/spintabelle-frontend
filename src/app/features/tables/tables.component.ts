@@ -18,6 +18,7 @@ import {
   PreflopNode,
 } from '../../core/models/api.models';
 import { AuthService } from '../../core/services/auth.service';
+import { ritornoQui } from '../../core/utils/ritorno';
 import { PreflopService } from '../../core/services/preflop.service';
 import { SeoService } from '../../core/services/seo.service';
 import {
@@ -84,6 +85,8 @@ const DEFAULT_DEPTH = 25; // stack di partenza di uno Spin & Go
 })
 export class TablesComponent {
   protected readonly auth = inject(AuthService);
+  /** Dove tornare dopo l'accesso: la tabella del link, se ce n'era una. */
+  protected readonly ritorno = ritornoQui('/tabelle');
   private readonly preflop = inject(PreflopService);
   private readonly router = inject(Router);
   private readonly seo = inject(SeoService);

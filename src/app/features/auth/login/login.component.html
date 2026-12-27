@@ -8,7 +8,7 @@
       <div class="form-feedback is-error" role="alert">
         {{ error() }}
         @if (showResend()) {
-          <a routerLink="/recupera-verifica">Reinvia il link di verifica</a>
+          <a routerLink="/recupera-verifica" [queryParams]="queryRegistrazione()">Reinvia il link di verifica</a>
         }
       </div>
     }

@@ -10,14 +10,14 @@
             Cliccalo per attivare l'account, poi accedi: ti riportiamo alla
             pagina dei premi per fare le tue proposte.
           } @else {
-            Cliccalo per attivare l'account, poi torna qui per accedere.
+            Cliccalo per attivare l'account, poi accedi{{ destinazione() === '/' ? '' : ': ti riportiamo dove eri' }}.
           }
         </p>
         <p class="auth-card__sub">
           Non lo vedi? Guarda anche nello spam. Hai 7 giorni per confermare.
         </p>
         <a routerLink="/login" [queryParams]="queryAccesso()" class="btn btn--primary"
-          >Vai all'accesso</a
+          >{{ invito() }}</a
         >
       } @else {
         <h1 tabindex="-1">Account creato</h1>
@@ -62,7 +62,8 @@
           Crea l'account gratis per proporre i tuoi candidati ai 3 Max Hyper
           Awards.
         } @else {
-          Crea l'account per accedere alle lezioni della scuola.
+          È gratis: apri le tabelle preflop, ti alleni e guardi le lezioni
+          gratuite.
         }
       </p>
 

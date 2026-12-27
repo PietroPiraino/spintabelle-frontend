@@ -49,7 +49,7 @@
           registrazione è gratuita.
         </p>
         <div class="row">
-          <a routerLink="/registrazione" class="btn btn--primary">Registrati gratis</a>
+          <a routerLink="/registrazione" [queryParams]="{ redirect: '/negozio' }" class="btn btn--primary">Registrati gratis</a>
           <a
             class="btn btn--ghost"
             [routerLink]="['/login']"

@@ -30,9 +30,14 @@
           riservata agli iscritti: registrarsi è gratis.
         </p>
         <div class="row rise" style="animation-delay: 240ms">
-          <a routerLink="/registrazione" class="btn btn--primary">Registrati gratis</a>
-          <a routerLink="/login" class="btn btn--ghost">Accedi</a>
+          <a routerLink="/registrazione" [queryParams]="{ redirect: ritorno() }" class="btn btn--primary">Registrati gratis</a>
+          <a routerLink="/login" [queryParams]="{ redirect: ritorno() }" class="btn btn--ghost">Accedi</a>
         </div>
+        @if (ritorno() !== '/tabelle') {
+          <p class="page-hero__hint">
+            La tabella che stavi aprendo ti aspetta: dopo l'accesso ti riportiamo lì.
+          </p>
+        }
         @if (!auth.ready()) {
           <p class="page-hero__hint">Stiamo verificando la tua sessione…</p>
         }

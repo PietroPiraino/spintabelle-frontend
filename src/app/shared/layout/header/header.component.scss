@@ -225,6 +225,19 @@
   }
 }
 
+// Un filetto prima di un altro genere di voci: il margine lo tiene fuori dal
+// fondo arrotondato della voce.
+.header__menu-link--stacco {
+  margin-top: 0.7rem;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: -0.38rem 0.7rem auto;
+    border-top: 1px solid var(--line);
+  }
+}
+
 // micro-badge "Nuovo" sulle voci appena introdotte
 .header__new {
   margin-left: auto;
@@ -402,6 +415,12 @@
   border-radius: 999px;
 }
 
+// Si legge solo nel pannello del telefono: lì il nickname da solo non diceva
+// che porta all'account.
+.header__user-voce {
+  display: none;
+}
+
 .header__user-dot {
   width: 7px;
   height: 7px;
@@ -466,8 +485,8 @@
     max-height: calc(100dvh - 59px);
     overflow-y: auto;
     overscroll-behavior: contain;
-    background: var(--glass-strong);
-    backdrop-filter: blur(18px);
+    // Pieno, non in trasparenza: il testo della pagina si leggeva sotto le voci.
+    background: var(--bg-1);
     border-bottom: 1px solid var(--line);
     transform: translateY(-110%);
     opacity: 0;
@@ -494,6 +513,7 @@
 
   .header__group-trigger {
     width: 100%;
+    padding-inline: 0;
     justify-content: space-between;
     padding-block: 0.7rem;
     font-size: 1.05rem;
@@ -523,21 +543,63 @@
     flex-direction: column;
   }
 
+  .header__menu-link--stacco {
+    margin-top: 0.5rem;
+
+    &::before {
+      inset: -0.25rem 0 auto;
+    }
+  }
+
   .header__menu-link {
     padding-block: 0.55rem;
     font-size: 1rem;
     white-space: normal;
   }
 
+  // In cima: con «Studia» aperta, in fondo finiva sotto lo schermo.
   .header__auth {
+    order: -1;
     flex-wrap: wrap;
     border-left: none;
-    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
     margin-left: 0;
     padding-left: 0;
-    padding-top: 1rem;
-    margin-top: 0.6rem;
+    padding-bottom: 0.9rem;
+    margin-bottom: 0.4rem;
     justify-content: space-between;
+
+    // «Accedi» e «Registrati» alla pari, larghi mezzo pannello.
+    > .header__link,
+    > .btn--primary {
+      flex: 1 1 0;
+      justify-content: center;
+      text-align: center;
+    }
+
+    > .header__link {
+      border: 1px solid var(--line-strong);
+      border-radius: 999px;
+    }
+  }
+
+  .header__user {
+    min-height: 44px;
+    max-width: 62%;
+    font-family: inherit;
+    font-size: 1rem;
+    color: var(--text);
+  }
+
+  .header__user-voce {
+    display: inline;
+    flex: none;
+    font-weight: 600;
+  }
+
+  .header__user-name {
+    color: var(--text-muted);
+    font-size: 0.85rem;
   }
 
   // la pill punti prende tutta la riga in cima al blocco auth
@@ -596,12 +658,23 @@
     }
   }
 
-  // Con QUATTRO temi (quello stagionale) le pillole vanno in due righe da due:
-  // la regola conta le voci, quindi a tre temi resta una riga sola e non c'è
-  // niente da togliere a fine stagione.
-  .header__theme-option:first-child:nth-last-child(4),
-  .header__theme-option:first-child:nth-last-child(4) ~ .header__theme-option {
-    flex: 1 1 40%;
+  // Sul telefono i temi sono una riga di icone: il nome resta per chi ascolta
+  // la pagina, e il bordo acceso dice già qual è quello scelto.
+  .header__theme-nome {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .header__theme-option.is-active .header__theme-check {
+    display: none;
+  }
+
+  .header__theme-option .header__theme-icon {
+    display: inline-flex;
+    justify-content: center;
   }
 }
 

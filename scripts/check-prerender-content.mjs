@@ -74,7 +74,7 @@ const MIN_PAROLE = {
   '/allenamento': 350,
   '/negozio': 350,
   '/live': 300, // idem: il calendario e' dietro il JWT
-  '/abbonati': 100, // TODO fase 3: sale a 400 quando arriva il blocco editoriale
+  '/abbonati': 400,
   '/chi-siamo': 300,
   '/simulatore-varianza': 400,
   '/affiliazioni': 200, // volutamente neutra (art. 9 DL 87/2018), non gonfiarla

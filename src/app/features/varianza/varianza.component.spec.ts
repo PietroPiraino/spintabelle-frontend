@@ -76,3 +76,60 @@ describe('VarianzaComponent — quando mostra lo scheletro', () => {
       .toBeFalse();
   });
 });
+
+describe('VarianzaComponent — i tre livelli', () => {
+  interface Dentro {
+    livello: () => string | null;
+    evChips: () => number;
+    setLivello: (l: string) => void;
+    setEdge: (v: string) => void;
+    fraseEsito: () => string;
+  }
+  let dentro: Dentro;
+  let el: HTMLElement;
+  let aggiorna: () => void;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [VarianzaComponent],
+      providers: [
+        provideZonelessChangeDetection(),
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ],
+    });
+    const fixture = TestBed.createComponent(VarianzaComponent);
+    fixture.detectChanges();
+    dentro = fixture.componentInstance as unknown as Dentro;
+    el = fixture.nativeElement as HTMLElement;
+    aggiorna = () => fixture.detectChanges();
+  });
+
+  it('si parte da «In pari», e i tre livelli crescono', () => {
+    expect(dentro.livello()).toBe('pari');
+    const pari = dentro.evChips();
+    dentro.setLivello('vincente');
+    const vincente = dentro.evChips();
+    dentro.setLivello('impara');
+    expect(dentro.evChips()).toBe(0);
+    // «In pari» deve battere la rake, quindi sta sopra lo zero.
+    expect(pari).toBeGreaterThan(0);
+    expect(vincente).toBeGreaterThan(pari);
+  });
+
+  it('un vantaggio scritto a mano spegne il livello; un campo vuoto no', () => {
+    dentro.setEdge('');
+    expect(dentro.livello()).toBe('pari');
+    dentro.setEdge('25');
+    expect(dentro.livello()).toBeNull();
+    expect(dentro.evChips()).toBe(25);
+  });
+
+  it('i controlli da esperti nascono chiusi, e il prossimo passo c’è', () => {
+    aggiorna();
+    expect(el.querySelector<HTMLDetailsElement>('.vz__avanzate')?.open).toBe(false);
+    expect(dentro.fraseEsito()).toContain('Simula');
+    expect(el.querySelector('app-prossimo-passo')).not.toBeNull();
+  });
+});

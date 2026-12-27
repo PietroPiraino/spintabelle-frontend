@@ -170,6 +170,8 @@ export interface RegisterPayload {
    * Con la stessa password il server sposta quell'account sull'email nuova.
    */
   emailPrecedente?: string;
+  /** La pagina a cui tornare dopo la conferma: finisce nel link dell'email. */
+  dove?: string;
 }
 
 export interface RegisterResult {
@@ -565,6 +567,8 @@ export interface PaymentInfo {
 export interface SubscriptionPlans {
   tiers: { tier: SubscriptionTier; label: string; priceEur: number }[];
   durationDays: number;
+  /** Lezioni in archivio, in giù alla decina; `null` se il server non lo sa. */
+  lezioni?: number | null;
 }
 
 /** Payload di richiesta abbonamento (dopo il pagamento off-site). */

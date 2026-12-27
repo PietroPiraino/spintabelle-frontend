@@ -36,11 +36,11 @@
           account. La registrazione è gratuita.
         </p>
         <div class="row">
-          <a routerLink="/registrazione" class="btn btn--primary">Registrati gratis</a>
+          <a routerLink="/registrazione" [queryParams]="{ redirect: ritorno() }" class="btn btn--primary">Registrati gratis</a>
           <a
             class="btn btn--ghost"
             [routerLink]="['/login']"
-            [queryParams]="{ redirect: '/allenamento' }"
+            [queryParams]="{ redirect: ritorno() }"
             >Accedi</a
           >
         </div>
@@ -367,7 +367,8 @@
       @if (conteggioNoto()) {
         <p class="dc__conteggio-riga" aria-live="polite">
           <span class="dc__conteggio" [title]="spiegaConteggio">
-            {{ matchedCount() }} situazioni diverse
+            {{ matchedCount() }}
+            {{ matchedCount() === 1 ? 'situazione' : 'situazioni diverse' }}
           </span>
         </p>
       }

@@ -5,6 +5,7 @@ import {
   computed,
   effect,
   inject,
+  input,
   signal,
   untracked,
 } from '@angular/core';
@@ -23,6 +24,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { DrillService } from '../../../core/services/drill.service';
 import { PreflopService } from '../../../core/services/preflop.service';
 import { apiErrorMessage } from '../../../core/utils/http-error';
+import { ritornoQui } from '../../../core/utils/ritorno';
 import { anteOffset, depthDisplay } from '../../tables/preflop-display';
 import { frecceRadiogroup } from '../../../shared/a11y/radiogroup';
 import { HeroCardsComponent } from '../../../shared/ui/hero-cards/hero-cards.component';
@@ -83,6 +85,18 @@ export class DrillConfigComponent {
   private readonly preflop = inject(PreflopService);
   private readonly drill = inject(DrillService);
   private readonly router = inject(Router);
+
+  /**
+   * Una situazione già scelta, da un link: `?formato=spin&stack=10&posizione=BTN
+   * &situazione=OPEN`. Riempie le tendine, non fa partire niente.
+   */
+  readonly formato = input<string>();
+  readonly stack = input<string>();
+  readonly posizione = input<string>();
+  readonly situazione = input<string>();
+
+  /** Dove tornare dopo l'accesso, situazione compresa. */
+  protected readonly ritorno = ritornoQui('/allenamento');
 
   protected readonly meta = signal<PreflopMeta | null>(null);
   protected readonly metaError = signal(false);
@@ -554,7 +568,7 @@ export class DrillConfigComponent {
       const m = this.meta();
       if (!m) return;
       untracked(() => {
-        if (this.selectedFormats().size) return;
+        if (this.selectedFormats().size || this.applicaLink(m)) return;
         const fmts = m.formats.map((f) => f.format);
         const def =
           fmts.find((f) => f === 'spin') ??
@@ -589,6 +603,23 @@ export class DrillConfigComponent {
       this.combosForBase();
       untracked(() => this.pruneSelections());
     });
+  }
+
+  /** `false` se il link non nomina un formato che esiste. */
+  private applicaLink(m: PreflopMeta): boolean {
+    const formato = this.formato();
+    const dati = m.formats.find((f) => f.format === formato);
+    if (!formato || !dati) return false;
+    this.selectedFormats.set(new Set([formato]));
+    const stack = this.stack();
+    if (stack && dati.depths.includes(stack))
+      this.selectedDepths.set(new Set([depthDisplay(stack, formato)]));
+    const posizione = this.posizione();
+    if (posizione && this.positions.includes(posizione))
+      this.selectedPositions.set(new Set([posizione]));
+    const situazione = this.spotTypes.find((s) => s === this.situazione());
+    if (situazione) this.selectedSpotTypes.set(new Set([situazione]));
+    return true;
   }
 
   /**

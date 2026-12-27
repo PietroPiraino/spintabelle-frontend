@@ -29,7 +29,7 @@ export interface VarianceFormat {
 }
 
 function eurLabel(eur: number): string {
-  return eur % 1 === 0 ? '€' + eur : '€' + eur.toFixed(2).replace('.', ',');
+  return eur % 1 === 0 ? eur + ' €' : eur.toFixed(2).replace('.', ',') + ' €';
 }
 
 // ---------------------------------------------------------------------------

@@ -147,6 +147,14 @@
           </aside>
         }
 
+        <!-- Stesso punto e stessi testi della resa al bordo. -->
+        <app-prossimo-passo
+          [titolo]="passo.titolo"
+          [testo]="passo.testo"
+          [passi]="passo.passi"
+          [nota]="passo.nota"
+        />
+
         <!--
           CONDIVISIONE — ultimo figlio dell'<article>, come nella resa all'edge
           (`functions/lib/render-news.mjs`): si offre a chi ha finito di leggere.

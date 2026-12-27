@@ -10,6 +10,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 import { apiErrorMessage } from '../../../core/utils/http-error';
+import { paginaDiProvenienza } from '../../../core/utils/ritorno';
 import { safeRedirect } from '../../../core/utils/safe-redirect';
 
 // `safeRedirect` vive in core/utils: la usano anche la registrazione e il
@@ -30,13 +31,21 @@ export class LoginComponent {
   /** Destinazione post-login (query param impostato dall'authGuard) */
   readonly redirect = input<string>();
 
+  /** Chi apre «Accedi» dal menu torna alla pagina su cui era. */
+  private readonly provenienza = paginaDiProvenienza();
+
+  // ⚠️ mai `this.redirect()` grezzo: vedi `safeRedirect`
+  private readonly destinazione = computed(() =>
+    safeRedirect(this.redirect() ?? this.provenienza),
+  );
+
   /**
    * La destinazione passa anche alla registrazione: chi non ha un account e
    * arriva qui da `/awards` deve poterci tornare dopo la conferma dell'email.
    * Vuota (nessun parametro) quando si tornerebbe comunque in home.
    */
   protected readonly queryRegistrazione = computed((): Record<string, string> => {
-    const dove = safeRedirect(this.redirect());
+    const dove = this.destinazione();
     return dove === '/' ? {} : { redirect: dove };
   });
 
@@ -62,8 +71,7 @@ export class LoginComponent {
 
     const { identifier, password } = this.form.getRawValue();
     this.auth.login(identifier, password).subscribe({
-      // ⚠️ mai `this.redirect()` grezzo: vedi `safeRedirect`
-      next: () => void this.router.navigateByUrl(safeRedirect(this.redirect())),
+      next: () => void this.router.navigateByUrl(this.destinazione()),
       error: (err: unknown) => {
         this.loading.set(false);
         const message = apiErrorMessage(err, 'Accesso non riuscito. Riprova.');

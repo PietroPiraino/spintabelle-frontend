@@ -122,22 +122,68 @@
     </div>
   </section>
 }
-<!-- VALUE PROPS -->
+<!-- COSA È GRATIS E COSA NO. ⚠️ Il prezzo viene dal server, mai scritto qui. -->
 <section class="section">
   <div class="container">
     <div class="section-head">
-      <span class="eyebrow">Perché BFF</span>
-      <h2>Tutto quello che serve per salire di livello</h2>
+      <span class="eyebrow">Come funziona</span>
+      <h2>Cominci gratis, ti abboni se vuoi essere seguito</h2>
     </div>
-    <div class="grid grid--3">
-      @for (prop of valueProps; track prop.title; let i = $index) {
-        <div class="card card--pad card--hover value-prop rise" [style.animation-delay.ms]="i * 100">
-          <span class="value-prop__suit" aria-hidden="true">
-            <app-icon [name]="prop.suit" [size]="28" />
-          </span>
-          <h3>{{ prop.title }}</h3>
-          <p>{{ prop.text }}</p>
-        </div>
+    <div class="grid grid--2 offerta">
+      <div class="card card--pad offerta__col rise">
+        <h3>Gratis con l'account</h3>
+        <p class="offerta__prezzo"><strong>0 €</strong> per sempre</p>
+        <ul class="offerta__voci">
+          @for (v of gratis; track v) {
+            <li><app-icon name="check" [size]="18" /><span>{{ v }}</span></li>
+          }
+        </ul>
+        @if (auth.isAuthenticated()) {
+          <a routerLink="/tabelle" class="btn btn--ghost">Apri le tabelle</a>
+        } @else {
+          <a routerLink="/registrazione" class="btn btn--ghost">Crea l'account</a>
+        }
+      </div>
+      <div class="card card--pad offerta__col offerta__col--piena rise" style="animation-delay: 100ms">
+        <h3>Con l'abbonamento</h3>
+        <p class="offerta__prezzo">
+          @if (piano(); as p) {
+            <strong>{{ p.prezzo }}</strong> per {{ p.giorni }} giorni, senza rinnovo automatico
+          } @else {
+            Un piano solo, senza rinnovo automatico
+          }
+        </p>
+        <ul class="offerta__voci">
+          @for (v of abbonamento(); track v) {
+            <li><app-icon name="check" [size]="18" /><span>{{ v }}</span></li>
+          }
+        </ul>
+        <a routerLink="/abbonati" class="btn btn--primary">Guarda l'abbonamento</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- IL PRODOTTO, COM'È: schermate vere del sito, senza nomi né sale. -->
+<section class="section">
+  <div class="container">
+    <div class="section-head">
+      <span class="eyebrow">Dentro il sito</span>
+      <h2>Ecco cosa ti trovi davanti</h2>
+    </div>
+    <div class="grid grid--2 schermate">
+      @for (s of schermate; track s.file) {
+        <figure class="schermata">
+          <img
+            [src]="'/home/' + s.file"
+            [alt]="s.alt"
+            width="1200"
+            height="800"
+            loading="lazy"
+            decoding="async"
+          />
+          <figcaption><strong>{{ s.titolo }}</strong> {{ s.testo }}</figcaption>
+        </figure>
       }
     </div>
   </div>
@@ -169,6 +215,11 @@
           [style.animation-delay.ms]="i * 80"
           [style.--offer-tint]="p.tint"
         >
+          <span
+            class="badge"
+            [class.badge--free]="p.accesso !== 'Abbonati'"
+            >{{ p.accesso }}</span
+          >
           <h3>{{ p.title }}</h3>
           <p class="text-muted">{{ p.text }}</p>
           <a [routerLink]="p.link" class="btn btn--ghost btn--sm">{{ p.cta }}</a>

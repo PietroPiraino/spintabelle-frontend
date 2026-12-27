@@ -27,7 +27,7 @@
           puoi aprirla senza iscriverti.
         </p>
         <div class="row">
-          <a routerLink="/registrazione" class="btn btn--primary">Registrati gratis</a>
+          <a routerLink="/registrazione" [queryParams]="{ redirect: '/replayer' }" class="btn btn--primary">Registrati gratis</a>
           <a
             routerLink="/login"
             [queryParams]="{ redirect: '/replayer' }"

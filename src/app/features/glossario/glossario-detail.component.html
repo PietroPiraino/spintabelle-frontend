@@ -31,6 +31,12 @@
           <p class="voce__esempio"><strong>Esempio.</strong> {{ v.esempio }}</p>
         }
 
+        <app-prossimo-passo
+          titolo="Dalla definizione al tavolo"
+          testo="Best Fish Forever è la scuola italiana di poker per Spin & Go e Twister. Prova dieci mani di allenamento: decidi tu e vedi subito la scelta di equilibrio."
+          [passi]="passi"
+        />
+
         @if (v.guida || v.strumento) {
           <h2>Dove lo usi</h2>
           <div class="seo-block__cta">

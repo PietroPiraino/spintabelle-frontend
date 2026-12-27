@@ -73,23 +73,74 @@
 }
 
 // ---- VALUE PROPS ----
-.value-prop {
+.offerta__col {
   display: flex;
   flex-direction: column;
-  gap: 0.7rem;
+  gap: 1rem;
 
-  p {
-    font-size: 0.94rem;
-    color: var(--text-muted);
+  .btn {
+    align-self: flex-start;
+    margin-top: auto;
   }
 }
 
-.value-prop__suit {
-  // `display: flex` e non `font-size`: il seme è un `<app-icon>` (un SVG che
-  // eredita `currentColor`), non più un glifo. Colore e alone restano qui.
-  display: flex;
-  color: var(--copper-500);
-  filter: drop-shadow(0 0 12px rgba(255, 106, 31, 0.55));
+.offerta__col--piena {
+  border-color: var(--copper-500);
+}
+
+.offerta__prezzo {
+  color: var(--text-muted);
+
+  strong {
+    color: var(--text);
+    font-family: var(--font-display);
+    font-size: 1.5rem;
+  }
+}
+
+.offerta__voci {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0 0 0.5rem;
+  list-style: none;
+
+  li {
+    display: flex;
+    gap: 0.6rem;
+    line-height: 1.45;
+  }
+
+  app-icon {
+    flex: none;
+    margin-top: 0.12em;
+    color: var(--felt-testo);
+  }
+}
+
+.schermata {
+  margin: 0;
+
+  // `height: auto`: le due misure dell'attributo danno la proporzione, e il
+  // posto c'è prima che l'immagine arrivi.
+  img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-card);
+  }
+
+  figcaption {
+    margin-top: 0.8rem;
+    line-height: 1.5;
+    color: var(--text-muted);
+  }
+
+  strong {
+    color: var(--text);
+  }
 }
 
 // ---- OFFERTA ----

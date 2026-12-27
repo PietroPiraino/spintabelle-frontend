@@ -42,98 +42,128 @@
           }
         </fieldset>
 
-        <!-- 2. Edge (globale) -->
+        <!-- 2. Livello: tre parole al posto di un numero che chi arriva non conosce -->
         <fieldset class="vz__field">
-          <legend>Il tuo edge</legend>
-          @if (finishMode() === 'chips') {
-            <label class="vz__row">
-              <span>Chip EV medie per partita</span>
-              <input type="range" min="-100" max="300" step="5" [value]="evChips()"
-                (input)="onNum(evChips, $any($event.target).value, -1000, 5000)" />
-              <input class="vz__num" type="number" step="1" [value]="evChips()"
-                (input)="onNum(evChips, $any($event.target).value, -1000, 5000)"
-                aria-label="Chip EV per partita" />
-            </label>
-            @if (mode() === 'money') {
-              <p class="vz__hint">
-                → probabilità di arrivare 1°: <strong>{{ fmtPct(winRatePct(), 1) }}</strong>
-                (0 chip = 33,3% · un reg vincente fa ~+40)
-              </p>
-              <button type="button" class="vz__link" (click)="finishMode.set('manual')">
-                Inserisci le % a mano
-              </button>
-            } @else {
-              <p class="vz__hint">In modalità EV Chip è la media di chip vinte per partita.</p>
+          <legend>Il tuo livello</legend>
+          <div class="vz__seg vz__seg--tre" role="radiogroup" aria-label="Il tuo livello">
+            @for (l of livelli; track l.id) {
+              <button type="button" role="radio" class="vz__seg-btn"
+                [class.is-active]="livello() === l.id" [attr.aria-checked]="livello() === l.id"
+                (click)="setLivello(l.id)">{{ l.nome }}</button>
             }
-          } @else {
-            <div class="vz__finish">
-              @for (lbl of ['1°', '2°', '3°']; track $index) {
-                <label>
-                  <span>{{ lbl }} %</span>
-                  <input type="number" min="0" max="100" step="any" [value]="manualFinish()[$index]"
-                    (input)="setManualFinish($index, $any($event.target).value)" />
-                </label>
-              }
-            </div>
-            <button type="button" class="vz__link" (click)="finishMode.set('chips')">
-              Torna agli EV chip
-            </button>
-          }
-        </fieldset>
-
-        <!-- 3. Modalità di analisi -->
-        <fieldset class="vz__field">
-          <legend>Modalità di analisi</legend>
-          <div class="vz__seg" role="radiogroup" aria-label="Modalità di simulazione">
-            <button type="button" role="radio" class="vz__seg-btn" [class.is-active]="mode() === 'money'"
-              [attr.aria-checked]="mode() === 'money'" (click)="setMode('money')">Soldi reali</button>
-            <button type="button" role="radio" class="vz__seg-btn" [class.is-active]="mode() === 'chip'"
-              [attr.aria-checked]="mode() === 'chip'" (click)="setMode('chip')">EV Chip</button>
           </div>
+          <p class="vz__hint vz__hint--livello">
+            Arrivi primo <strong>{{ fmtPct(winRatePct(), 1) }}</strong> delle volte:
+            @switch (livello()) {
+              @case ('impara') { quanto gli altri due. Nel tempo perdi quello che trattiene la sala. }
+              @case ('pari') { quanto basta a ripagare quello che trattiene la sala. }
+              @case ('vincente') { un po' più di quanto serve per andare in pari. }
+              @default { è il valore che hai scritto tu nelle opzioni avanzate. }
+            }
+          </p>
         </fieldset>
 
-        <!-- 4. Extra per modalità -->
-        @if (mode() === 'money') {
-          <fieldset class="vz__field vz__field--row">
-            <label class="vz__inline">
-              <span>Rakeback %</span>
-              <input type="number" min="0" max="100" step="1" [value]="rakebackPct()"
-                (input)="onNum(rakebackPct, $any($event.target).value, 0, 100)" />
-            </label>
-          </fieldset>
-        } @else {
-          <fieldset class="vz__field vz__field--row">
-            <label class="vz__inline">
-              <span>Deviazione standard (chip)</span>
-              <input type="number" min="1" step="1" [value]="chipsStdDev()"
-                (input)="onNum(chipsStdDev, $any($event.target).value, 1, 100000)" />
-            </label>
-          </fieldset>
-          <p class="vz__hint">
-            Mostra la varianza in chip EV (l'abilità "pura"), senza il rumore del montepremi lottery.
-          </p>
-        }
-
-        <!-- 5. Volume -->
+        <!-- 3. Volume -->
         <fieldset class="vz__field">
           <legend>Volume</legend>
           <label class="vz__row">
-            <span>Numero di simulazioni</span>
-            <input type="range" min="200" [max]="maxSims" step="100" [value]="numSims()"
-              (input)="onNum(numSims, $any($event.target).value, 1, maxSims)" />
-            <input class="vz__num" type="number" min="1" [max]="maxSims" step="1" [value]="numSims()"
-              (input)="onNum(numSims, $any($event.target).value, 1, maxSims)"
-              aria-label="Numero di simulazioni" />
-          </label>
-          <label class="vz__row">
-            <span>Partite per simulazione</span>
+            <span>Partite</span>
             <input type="range" min="0" max="1000" step="1" [value]="gamesSliderPos(numGames())"
               (input)="onGamesSlider($any($event.target).value)" />
             <input class="vz__num" type="number" min="1" [max]="maxGames" step="1" [value]="numGames()"
               (input)="onNum(numGames, $any($event.target).value, 1, maxGames)"
-              aria-label="Partite per simulazione" />
+              aria-label="Quante partite giochi" />
           </label>
         </fieldset>
+
+        <!-- 4. Tutto il resto: chi non sa cosa sia non deve attraversarlo -->
+        <details class="vz__avanzate" [open]="avanzate()" (toggle)="avanzate.set($any($event.target).open)">
+          <summary class="vz__more-sum">Opzioni avanzate</summary>
+          <div class="vz__avanzate-corpo">
+            <!-- Vantaggio preciso -->
+            <fieldset class="vz__field">
+              <legend>Vantaggio preciso</legend>
+              @if (finishMode() === 'chips') {
+                <label class="vz__row">
+                  <span>Chip EV medie per partita</span>
+                  <input type="range" min="-100" max="300" step="5" [value]="edgeMostrato()"
+                    (input)="setEdge($any($event.target).value)" />
+                  <input class="vz__num" type="number" step="1" [value]="edgeMostrato()"
+                    (input)="setEdge($any($event.target).value)"
+                    aria-label="Chip EV per partita" />
+                </label>
+                @if (mode() === 'money') {
+                  <p class="vz__hint">
+                    Le chip che vinci in media a ogni partita. Con 0 arrivi primo una volta su tre.
+                  </p>
+                  <button type="button" class="vz__link" (click)="setPiazzamentiAMano()">
+                    Inserisci le % a mano
+                  </button>
+                } @else {
+                  <p class="vz__hint">In modalità EV Chip è la media di chip vinte per partita.</p>
+                }
+              } @else {
+                <div class="vz__finish">
+                  @for (lbl of ['1°', '2°', '3°']; track $index) {
+                    <label>
+                      <span>{{ lbl }} %</span>
+                      <input type="number" min="0" max="100" step="any" [value]="manualFinish()[$index]"
+                        (input)="setManualFinish($index, $any($event.target).value)" />
+                    </label>
+                  }
+                </div>
+                <button type="button" class="vz__link" (click)="setLivello('pari')">
+                  Torna agli EV chip
+                </button>
+              }
+            </fieldset>
+
+            <!-- Modalità di analisi -->
+            <fieldset class="vz__field">
+              <legend>Modalità di analisi</legend>
+              <div class="vz__seg" role="radiogroup" aria-label="Modalità di simulazione">
+                <button type="button" role="radio" class="vz__seg-btn" [class.is-active]="mode() === 'money'"
+                  [attr.aria-checked]="mode() === 'money'" (click)="setMode('money')">Soldi reali</button>
+                <button type="button" role="radio" class="vz__seg-btn" [class.is-active]="mode() === 'chip'"
+                  [attr.aria-checked]="mode() === 'chip'" (click)="setMode('chip')">EV Chip</button>
+              </div>
+            </fieldset>
+
+            <!-- Extra per modalità -->
+            @if (mode() === 'money') {
+              <fieldset class="vz__field vz__field--row">
+                <label class="vz__inline">
+                  <span>Rakeback %</span>
+                  <input type="number" min="0" max="100" step="1" [value]="rakebackPct()"
+                    (input)="onNum(rakebackPct, $any($event.target).value, 0, 100)" />
+                </label>
+              </fieldset>
+            } @else {
+              <fieldset class="vz__field vz__field--row">
+                <label class="vz__inline">
+                  <span>Deviazione standard (chip)</span>
+                  <input type="number" min="1" step="1" [value]="chipsStdDev()"
+                    (input)="onNum(chipsStdDev, $any($event.target).value, 1, 100000)" />
+                </label>
+              </fieldset>
+              <p class="vz__hint">
+                Mostra la varianza in chip EV (l'abilità "pura"), senza il rumore del montepremi lottery.
+              </p>
+            }
+
+            <fieldset class="vz__field">
+              <legend>Precisione</legend>
+              <label class="vz__row">
+                <span>Numero di simulazioni</span>
+                <input type="range" min="200" [max]="maxSims" step="100" [value]="numSims()"
+                  (input)="onNum(numSims, $any($event.target).value, 1, maxSims)" />
+                <input class="vz__num" type="number" min="1" [max]="maxSims" step="1" [value]="numSims()"
+                  (input)="onNum(numSims, $any($event.target).value, 1, maxSims)"
+                  aria-label="Numero di simulazioni" />
+              </label>
+            </fieldset>
+          </div>
+        </details>
 
         <button type="submit" class="vz__run" [disabled]="running()">
           @if (running()) { Simulazione… {{ (progress() * 100).toFixed(0) }}% } @else { Simula }
@@ -152,22 +182,24 @@
       </form>
 
       <!-- ============ GRAFICO + STATISTICHE ============ -->
-      <div class="vz__main">
+      <div class="vz__main" #risultati>
         <!-- Anteprima live -->
         <div class="vz__preview">
           @if (mode() === 'money') {
             <div class="vz__stat">
-              <span class="vz__stat-k">Expected Profit</span>
-              <span class="vz__stat-v" [class.is-pos]="eurPre() >= 0"
-                [class.is-neg]="eurPre() < 0">{{ fmtEurSigned(eurPre()) }}</span>
-              <span class="vz__stat-sub">{{ fmtSignedPct(roiPrePct()) }} ROI · {{ fmtBuyins(numGames()) }} partite</span>
+              <span class="vz__stat-k">Risultato medio</span>
+              <span class="vz__stat-v" [class.is-pos]="eurPre() >= 1"
+                [class.is-neg]="eurPre() <= -1">{{ fmtEurSigned(eurPre()) }}</span>
+              <span class="vz__stat-sub">{{ fmtSignedPct(roiPrePct(), 1) }} ROI · {{ fmtBuyins(numGames()) }} partite</span>
             </div>
-            <div class="vz__stat">
-              <span class="vz__stat-k">Expected Profit + Rakeback</span>
-              <span class="vz__stat-v" [class.is-pos]="eurPost() >= 0"
-                [class.is-neg]="eurPost() < 0">{{ fmtEurSigned(eurPost()) }}</span>
-              <span class="vz__stat-sub">{{ fmtSignedPct(roiPostPct()) }} ROI</span>
-            </div>
+            @if (rakebackPct() > 0) {
+              <div class="vz__stat">
+                <span class="vz__stat-k">Con il rakeback</span>
+                <span class="vz__stat-v" [class.is-pos]="eurPost() >= 1"
+                  [class.is-neg]="eurPost() <= -1">{{ fmtEurSigned(eurPost()) }}</span>
+                <span class="vz__stat-sub">{{ fmtSignedPct(roiPostPct(), 1) }} ROI</span>
+              </div>
+            }
             <div class="vz__stat">
               <span class="vz__stat-k">Rake effettiva</span>
               <span class="vz__stat-v">{{ fmtPct(effectiveRakePct(), 1) }}</span>
@@ -175,10 +207,12 @@
           } @else {
             <div class="vz__stat">
               <span class="vz__stat-k">EV per partita</span>
-              <span class="vz__stat-v">{{ evPerGamePreview() }} chip</span>
+              <span class="vz__stat-v">{{ edgeMostrato() }} chip</span>
             </div>
           }
         </div>
+
+        <p class="vz__esito" role="status">{{ fraseEsito() }}</p>
 
         @if (error()) {
           <div class="vz__error" role="alert">{{ error() }}</div>
@@ -197,7 +231,7 @@
                 <app-subscribe-model [spec]="mascotteSpec" />
               </div>
               <p class="vz__empty-title">Pronto a scoprire la tua varianza?</p>
-              <p class="vz__empty-sub">Imposta formato, edge e volume qui a fianco, poi premi <strong>Simula</strong>.</p>
+              <p class="vz__empty-sub">Scegli formato, livello e quante partite giochi, poi premi <strong>Simula</strong>.</p>
             }
           </div>
         }
@@ -471,6 +505,12 @@
     <!-- Testo sempre visibile: dà alla pagina contenuto indicizzabile su intent
          reali anche senza lanciare la simulazione (le card/tabella risultati sono
          dietro @if(result())). Il FAQ qui sotto è la stessa sorgente del FAQPage. -->
+    <app-prossimo-passo
+      titolo="La fortuna non si controlla, le decisioni sì"
+      testo="Best Fish Forever è la scuola italiana di poker per Spin & Go e Twister. Con l'account gratuito ti alleni sulle decisioni preflop e apri tutte le tabelle."
+      [passi]="passi"
+    />
+
     <section class="vz__seo" aria-labelledby="vz-seo-title">
       <h2 id="vz-seo-title" class="vz__seo-title">
         Capire la varianza negli Spin&nbsp;&amp;&nbsp;Go e nei Twister

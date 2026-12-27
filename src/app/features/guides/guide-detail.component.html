@@ -15,7 +15,15 @@
           Aggiornata il {{ g.aggiornata | date: 'd MMMM yyyy' }}
         </p>
 
-        @for (s of g.sezioni; track s.h2) {
+        @for (s of g.sezioni; track s.h2; let i = $index) {
+          <!-- Dopo la prima sezione: chi arriva ha avuto la sua risposta. -->
+          @if (i === 1) {
+            <app-prossimo-passo
+              titolo="Leggere serve, provare di più"
+              testo="Best Fish Forever è la scuola italiana di poker per Spin & Go e Twister. Con l'account gratuito ti alleni sulle decisioni preflop e apri tutte le tabelle."
+              [passi]="passi"
+            />
+          }
           <h2>{{ s.h2 }}</h2>
           @for (p of s.paragrafi; track p) {
             <p>{{ p }}</p>

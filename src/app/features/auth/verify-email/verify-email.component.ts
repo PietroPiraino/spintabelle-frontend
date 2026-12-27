@@ -4,6 +4,10 @@ import { RouterLink } from '@angular/router';
 import { catchError, of, switchMap } from 'rxjs';
 import { EdizioneAwards } from '../../../core/models/awards.models';
 import { AwardsService } from '../../../core/services/awards.service';
+import {
+  destinazioneAmmessa,
+  invitoDestinazione,
+} from '../../../core/utils/destinazioni';
 
 /** Il pulsante dei premi, quando una fase chiede di accedere per partecipare. */
 interface InvitoPremi {
@@ -23,7 +27,15 @@ export class VerifyEmailComponent {
   /** Query param impostato dal redirect del backend: ok | errore */
   readonly esito = input<string>();
 
+  /** La pagina da cui ci si era registrati: arriva nel link di conferma. */
+  readonly dove = input<string>();
+
   protected readonly success = computed(() => this.esito() === 'ok');
+
+  protected readonly ritorno = computed(() => {
+    const dove = destinazioneAmmessa(this.dove());
+    return dove ? { dove, pulsante: invitoDestinazione(dove) } : null;
+  });
 
   /**
    * La fase dei premi, letta solo a verifica riuscita (`GET /awards/edizione`

@@ -4,9 +4,13 @@
       <div class="auth-card__suit" aria-hidden="true"></div>
       <h1>Email verificata!</h1>
       <p class="auth-card__sub">
-        Il tuo account è attivo: prendi posto al tavolo.
+        Il tuo account è attivo{{ ritorno() ? ': accedi e ti riportiamo dove eri.' : ': prendi posto al tavolo.' }}
       </p>
-      @if (invitoPremi(); as invito) {
+      @if (ritorno(); as r) {
+        <a routerLink="/login" [queryParams]="{ redirect: r.dove }" class="btn btn--primary">{{
+          r.pulsante
+        }}</a>
+      } @else if (invitoPremi(); as invito) {
         <p class="auth-card__sub">{{ invito.testo }}</p>
         <a
           routerLink="/login"

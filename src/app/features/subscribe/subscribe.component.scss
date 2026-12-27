@@ -102,6 +102,95 @@
   }
 }
 
+// Il posto della card del piano: senza, le sezioni sotto scendono al suo arrivo.
+.subscribe__attesa {
+  min-height: 470px;
+
+  @media (max-width: 720px) {
+    min-height: 740px;
+  }
+}
+
+.subscribe__info {
+  max-width: 900px;
+  margin: 3rem auto 0;
+
+  h2 {
+    margin-bottom: 1rem;
+    font-size: clamp(1.25rem, 2.6vw, 1.6rem);
+  }
+
+  p,
+  li {
+    line-height: 1.6;
+  }
+
+  p,
+  .subscribe__steps {
+    color: var(--text-muted);
+  }
+
+  p + p,
+  .faq + p {
+    margin-top: 0.9rem;
+  }
+
+  .faq {
+    max-width: none;
+  }
+
+  a:not(.btn) {
+    color: var(--copper-testo);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  strong {
+    color: var(--text);
+  }
+}
+
+// Il posto delle tre date: arrivano dopo la pagina.
+.subscribe__date {
+  min-height: 150px;
+  margin-bottom: 0.9rem;
+}
+
+.confronto {
+  width: 100%;
+  border-collapse: collapse;
+
+  th,
+  td {
+    padding: 0.7rem 0.6rem;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    vertical-align: top;
+    line-height: 1.35;
+  }
+
+  thead th {
+    font-family: var(--font-display);
+    font-size: 0.95rem;
+  }
+
+  tbody th {
+    font-weight: 500;
+  }
+
+  td {
+    width: 30%;
+  }
+
+  td:last-child {
+    font-weight: 600;
+  }
+
+  .is-no {
+    color: var(--text-muted);
+  }
+}
+
 .subscribe__features {
   list-style: none;
   padding: 0;

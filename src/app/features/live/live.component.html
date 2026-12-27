@@ -36,7 +36,7 @@
           è gratuita.
         </p>
         <div class="row">
-          <a routerLink="/registrazione" class="btn btn--primary">Registrati gratis</a>
+          <a routerLink="/registrazione" [queryParams]="{ redirect: '/live' }" class="btn btn--primary">Registrati gratis</a>
           <a
             class="btn btn--ghost"
             [routerLink]="['/login']"
@@ -87,7 +87,7 @@
         <div class="seo-block__cta">
           <p>
             Il calendario delle prossime sessioni è visibile a tutti gli
-            iscritti — <a routerLink="/registrazione">registrarsi è gratis</a>.
+            iscritti — <a routerLink="/registrazione" [queryParams]="{ redirect: '/live' }">registrarsi è gratis</a>.
             La partecipazione è riservata agli abbonati:
             <a routerLink="/abbonati">l'abbonamento è qui</a>.
           </p>

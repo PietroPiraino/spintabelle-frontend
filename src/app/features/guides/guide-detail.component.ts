@@ -9,6 +9,10 @@ import {
   input,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import {
+  Passo,
+  ProssimoPassoComponent,
+} from '../../shared/ui/prossimo-passo/prossimo-passo.component';
 import { SeoService } from '../../core/services/seo.service';
 import { GUIDE, Guide, guidaBySlug } from './guides.data';
 
@@ -16,12 +20,17 @@ const SITE = 'https://bestfishforever.it';
 
 @Component({
   selector: 'app-guide-detail',
-  imports: [RouterLink, DatePipe],
+  imports: [RouterLink, DatePipe, ProssimoPassoComponent],
   templateUrl: './guide-detail.component.html',
   styleUrl: './guide-detail.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GuideDetailComponent {
+  protected readonly passi: readonly Passo[] = [
+    { etichetta: 'Allenati adesso', percorso: '/allenamento' },
+    { etichetta: 'Apri le tabelle', percorso: '/tabelle' },
+  ];
+
   private readonly seo = inject(SeoService);
   private readonly destroyRef = inject(DestroyRef);
 

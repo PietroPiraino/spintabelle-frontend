@@ -2,9 +2,11 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   computed,
   inject,
   signal,
+  viewChild,
   type WritableSignal,
 } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -21,6 +23,7 @@ import {
 import { VarianzaRunner } from './engine/varianza-runner';
 import {
   buildCombined,
+  chipsPerRitorno,
   effectiveRake,
   fillFinish,
   weightedAvgStack,
@@ -37,6 +40,21 @@ import {
 import { DEFAULT_BANDS, DEFAULT_BANKROLLS } from './engine/sim-engine';
 import type { PercentileRow, SimConfig, SimResult, SimMode } from './engine/types';
 import { HeroCardsComponent } from '../../shared/ui/hero-cards/hero-cards.component';
+import {
+  Passo,
+  ProssimoPassoComponent,
+} from '../../shared/ui/prossimo-passo/prossimo-passo.component';
+
+/** Da dove si parte, per chi non conosce il proprio vantaggio in chip. */
+type Livello = 'impara' | 'pari' | 'vincente';
+
+const LIVELLI: readonly { id: Livello; nome: string }[] = [
+  { id: 'impara', nome: 'Sto imparando' },
+  { id: 'pari', nome: 'In pari' },
+  { id: 'vincente', nome: 'Vincente' },
+];
+/** Il ritorno medio di «Vincente»: circa 40 chip a partita negli Spin & Go. */
+const RITORNO_VINCENTE = 0.035;
 
 const MAX_SIMS = 5000;
 const MAX_GAMES = 1_000_000;
@@ -51,6 +69,7 @@ const MAX_GAMES = 1_000_000;
     SubscribeModelComponent,
     RouterLink,
     HeroCardsComponent,
+    ProssimoPassoComponent,
   ],
   providers: [VarianzaRunner],
   templateUrl: './varianza.component.html',
@@ -128,8 +147,24 @@ export class VarianzaComponent {
   protected readonly mode = signal<SimMode>('money');
   protected readonly numSims = signal(1000);
   protected readonly numGames = signal(5000);
+  protected readonly passi: readonly Passo[] = [
+    { etichetta: 'Allenati sul preflop', percorso: '/allenamento' },
+    { etichetta: 'Apri le tabelle', percorso: '/tabelle' },
+  ];
+
+  protected readonly livelli = LIVELLI;
+  /**
+   * Si parte da «In pari»: la pagina è pubblica e chi arriva da Google non
+   * conosce il proprio livello. `null` = vantaggio scritto a mano.
+   */
+  protected readonly livello = signal<Livello | null>('pari');
+  private readonly edgeMano = signal(0);
   /** Edge dell'eroe in chip EV per partita (guida la % di vittoria). */
-  protected readonly evChips = signal(40);
+  protected readonly evChips = computed(() => {
+    const l = this.livello();
+    return l ? this.chipsDi(l) : this.edgeMano();
+  });
+  protected readonly edgeMostrato = computed(() => +this.evChips().toFixed(1));
   /** Modalità distribuzione piazzamenti: da chip o manuale. */
   protected readonly finishMode = signal<'chips' | 'manual'>('chips');
   protected readonly manualFinish = signal<[number, number, number]>([...DEFAULT_FINISH]);
@@ -237,6 +272,18 @@ export class VarianzaComponent {
   /** Stack medio pesato (chips): base per la conversione chip↔buy-in di QUESTA struttura. */
   protected readonly avgStack = computed(() => weightedAvgStack(this.structure()));
 
+  /** «Sto imparando» = vinci quanto gli altri al tavolo, e la rake si perde. */
+  private chipsDi(l: Livello): number {
+    if (l === 'impara') return 0;
+    const [, b, c] = DEFAULT_FINISH;
+    return chipsPerRitorno(
+      this.structure(),
+      l === 'pari' ? 0 : RITORNO_VINCENTE,
+      b,
+      c,
+    );
+  }
+
   /** [%1°, %2°, %3°] risolti dalla modalità scelta. */
   protected readonly finish = computed<[number, number, number]>(() => {
     if (this.finishMode() === 'manual') {
@@ -313,6 +360,23 @@ export class VarianzaComponent {
     () => this.evPerGamePreview() * this.numGames() * this.buyinEur(),
   );
 
+  /** Opzioni avanzate aperte da subito se il link ricevuto le usa. */
+  protected readonly avanzate = signal(false);
+  private readonly risultati = viewChild<ElementRef<HTMLElement>>('risultati');
+
+  /** Il messaggio da portarsi via, in una frase. */
+  protected readonly fraseEsito = computed(() => {
+    const r = this.result();
+    if (!r)
+      return 'Premi «Simula»: ti diciamo fra quali risultati finisci 9 volte su 10.';
+    const [da, a] = [this.buyinsAt(r.roi, 0.05), this.buyinsAt(r.roi, 0.95)];
+    const euro =
+      this.mode() === 'money' && this.buyinEur()
+        ? ` (da ${this.fmtEur(da)} a ${this.fmtEur(a)})`
+        : '';
+    return `Su ${this.fmtBuyins(r.numGames)} partite, 9 volte su 10 finisci fra ${this.fmtBuyins(da)} e ${this.fmtBuyins(a)} ${this.unit()}${euro}.`;
+  });
+
   /** Seed letto dall'URL: usato una sola volta al primo run per riprodurre un link condiviso. */
   private pendingSeed: number | null = null;
 
@@ -371,6 +435,21 @@ export class VarianzaComponent {
   }
 
   // --- azioni UI ---
+  protected setLivello(l: Livello): void {
+    this.finishMode.set('chips');
+    this.livello.set(l);
+  }
+  protected setEdge(value: string): void {
+    const n = Number(value);
+    if (value.trim() === '' || !Number.isFinite(n)) return;
+    this.edgeMano.set(Math.min(5000, Math.max(-1000, n)));
+    this.livello.set(null);
+  }
+  /** Le percentuali a mano sostituiscono il livello. */
+  protected setPiazzamentiAMano(): void {
+    this.finishMode.set('manual');
+    this.livello.set(null);
+  }
   protected setFormat(id: FormatId): void {
     if (this.formatId() === id) return;
     this.formatId.set(id);
@@ -440,6 +519,7 @@ export class VarianzaComponent {
     // deve confrontarsi. Se l'utente cambia modalità mentre il worker gira, i
     // due smettono di combaciare e lo scheletro sparisce subito.
     this.runningMode.set(cfg.mode);
+    this.mostraRisultati();
     this.syncUrl(seed);
     try {
       const res = await this.runner.run(cfg, (f) => this.progress.set(f));
@@ -451,6 +531,17 @@ export class VarianzaComponent {
       this.running.set(false);
       this.runningMode.set(null);
     }
+  }
+
+  /**
+   * Sul telefono i risultati stanno sotto il modulo: chi preme «Simula» non
+   * vedrebbe succedere niente. Subito, non alla fine: è la risposta al tocco.
+   */
+  private mostraRisultati(): void {
+    const el = this.risultati()?.nativeElement;
+    if (!el || el.getBoundingClientRect().top < window.innerHeight * 0.6) return;
+    const fermo = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollIntoView({ behavior: fermo ? 'auto' : 'smooth', block: 'start' });
   }
 
   private buildConfig(seed: number): SimConfig {
@@ -490,7 +581,7 @@ export class VarianzaComponent {
 
   protected readonly fmtInt = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 0 });
   protected fmtBuyins(v: number): string {
-    return this.fmtInt.format(Math.round(v));
+    return this.fmtInt.format(Math.round(v)).replace('-', '−');
   }
   protected fmtPct(v: number, dec = 2): string {
     if (!Number.isFinite(v)) return '—';
@@ -498,17 +589,19 @@ export class VarianzaComponent {
   }
   protected fmtSignedPct(v: number, dec = 2): string {
     if (!Number.isFinite(v)) return '—';
-    const s = v < 0 ? '−' : '+';
-    return `${s}${Math.abs(v).toFixed(dec).replace('.', ',')}%`;
+    const cifra = Math.abs(v).toFixed(dec);
+    const s = Number(cifra) === 0 ? '' : v < 0 ? '−' : '+';
+    return `${s}${cifra.replace('.', ',')}%`;
   }
   protected fmtEur(buyins: number): string {
     const be = this.buyinEur();
     if (!be) return '';
-    return `${buyins * be < 0 ? '−' : ''}€${this.fmtInt.format(Math.abs(Math.round(buyins * be)))}`;
+    return `${this.fmtInt.format(Math.round(buyins * be)).replace('-', '−')} €`;
   }
   protected fmtEurSigned(v: number): string {
     if (!this.buyinEur()) return '';
-    return `${v < 0 ? '−' : '+'}€${this.fmtInt.format(Math.abs(Math.round(v)))}`;
+    const n = Math.round(v);
+    return `${n === 0 ? '' : n < 0 ? '−' : '+'}${this.fmtInt.format(Math.abs(n))} €`;
   }
 
   // --- sincronizzazione URL (link condivisibili + riproducibilità via seed) ---
@@ -529,10 +622,10 @@ export class VarianzaComponent {
     };
     num('sim', this.numSims, 1, MAX_SIMS);
     num('games', this.numGames, 1, MAX_GAMES);
+    const livello = LIVELLI.find((l) => l.id === q.get('livello'));
     const edge = q.get('edge');
-    if (edge !== null && Number.isFinite(Number(edge))) {
-      this.evChips.set(Math.min(5000, Math.max(-1000, Number(edge))));
-    }
+    if (livello) this.livello.set(livello.id);
+    else if (edge !== null) this.setEdge(edge);
     num('rb', this.rakebackPct, 0, 100);
     const chipsSd = q.get('chipsSd');
     if (chipsSd !== null && Number.isFinite(Number(chipsSd))) {
@@ -546,6 +639,9 @@ export class VarianzaComponent {
     if (seed !== null && Number.isFinite(Number(seed)) && Number(seed) > 0) {
       this.pendingSeed = Number(seed) >>> 0;
     }
+    this.avanzate.set(
+      !this.livello() || this.mode() === 'chip' || this.rakebackPct() > 0,
+    );
   }
 
   private syncUrl(seed: number): void {
@@ -555,7 +651,8 @@ export class VarianzaComponent {
         modalita: this.mode(),
         sim: this.numSims(),
         games: this.numGames(),
-        edge: this.evChips(),
+        livello: this.livello(),
+        edge: this.livello() ? null : this.evChips(),
         rb: this.rakebackPct() || null,
         buyin: this.buyinEur(),
         chipsSd: this.mode() === 'chip' ? this.chipsStdDev() : null,

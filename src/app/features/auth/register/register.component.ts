@@ -21,6 +21,11 @@ import { RouterLink } from '@angular/router';
 import { CONDIZIONI_VERSIONE } from '../../../core/condizioni.constants';
 import { AuthService } from '../../../core/services/auth.service';
 import { apiErrorMessage } from '../../../core/utils/http-error';
+import {
+  destinazioneAmmessa,
+  invitoDestinazione,
+} from '../../../core/utils/destinazioni';
+import { paginaDiProvenienza } from '../../../core/utils/ritorno';
 import { safeRedirect } from '../../../core/utils/safe-redirect';
 
 function passwordsMatch(group: AbstractControl): ValidationErrors | null {
@@ -45,14 +50,24 @@ export class RegisterComponent {
 
   /**
    * Dove portare la persona dopo il primo accesso (`?redirect=`, per esempio
-   * da `/awards`). Non sopravvive al link di conferma, che si apre spesso in un
-   * altro browser: per questo la schermata «Controlla la posta» la mette nel
-   * pulsante «Vai all'accesso», e `/verifica-email` ha un pulsante suo per i
-   * premi. Ripulita con `safeRedirect` come nel login.
+   * da `/awards`), oppure la pagina da cui si è aperto «Registrati» nel menu.
+   * Va anche nel link di conferma, che si apre spesso in un altro browser.
+   * Ripulita con `safeRedirect` come nel login.
    */
   readonly redirect = input<string>();
+  private readonly provenienza = paginaDiProvenienza();
 
-  protected readonly destinazione = computed(() => safeRedirect(this.redirect()));
+  protected readonly destinazione = computed(() =>
+    safeRedirect(this.redirect() ?? this.provenienza),
+  );
+  /** Ciò che si manda al server: solo una delle pagine in elenco. */
+  private readonly dove = computed(
+    () => destinazioneAmmessa(this.destinazione()) ?? undefined,
+  );
+  protected readonly invito = computed(() => {
+    const dove = this.dove();
+    return dove ? invitoDestinazione(dove) : "Vai all'accesso";
+  });
 
   /** Si arriva dalla pagina dei premi: i testi lo dicono. */
   protected readonly perPremi = computed(() =>
@@ -126,6 +141,7 @@ export class RegisterComponent {
         ...(prima && prima.toLowerCase() !== email.toLowerCase()
           ? { emailPrecedente: prima }
           : {}),
+        ...(this.dove() ? { dove: this.dove() } : {}),
       })
       .subscribe({
         next: (res) => {
@@ -164,7 +180,7 @@ export class RegisterComponent {
     if (this.rimandando()) return;
     this.rimandando.set(true);
     this.esitoRimando.set(null);
-    this.auth.resendVerification(email).subscribe({
+    this.auth.resendVerification(email, this.dove()).subscribe({
       next: () => {
         this.rimandando.set(false);
         this.creato.set({ email, inviata: true });

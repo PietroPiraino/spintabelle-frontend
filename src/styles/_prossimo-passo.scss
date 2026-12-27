@@ -1,0 +1,48 @@
+// «Prossimo passo»: dalle pagine pubbliche all'account gratuito.
+//
+// ⚠️ GLOBALE: la usa anche la pagina di un articolo composta dal server di
+// bordo, dove le regole di un componente non arrivano (come `_news-guide.scss`).
+
+.passo {
+  display: grid;
+  gap: 0.5rem;
+  margin-block: 2rem;
+  padding: 1.3rem 1.4rem;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--copper-500);
+  border-radius: var(--radius-lg);
+  background: var(--surface-1);
+
+  // Le pagine che lo ospitano colorano e spaziano i loro paragrafi.
+  .passo__titolo {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 1.12rem;
+    font-weight: 700;
+    line-height: 1.3;
+    color: var(--text);
+  }
+
+  .passo__testo {
+    margin: 0;
+    line-height: 1.55;
+    color: var(--text-muted);
+  }
+}
+
+.passo__azioni {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 0.8rem;
+  margin-top: 0.4rem;
+
+  .btn {
+    min-height: 44px;
+  }
+}
+
+.passo__nota {
+  font-size: 0.88rem;
+  color: var(--text-muted);
+}

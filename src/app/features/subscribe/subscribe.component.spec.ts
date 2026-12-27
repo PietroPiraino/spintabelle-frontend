@@ -115,6 +115,8 @@ describe('SubscribeComponent', () => {
       daAccettare?: boolean;
       /** `payment-info` non risponde: niente indirizzo a cui pagare. */
       senzaDati?: boolean;
+      /** Le prossime date in sala. */
+      date?: string[];
     } = {},
   ): Promise<Ctx> {
     const user = signal<User | null>(opts.user ?? null);
@@ -151,7 +153,12 @@ describe('SubscribeComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    http.expectOne(`${API}/subscriptions/plans`).flush(plans());
+    http
+      .expectOne(`${API}/subscriptions/plans`)
+      .flush({ ...plans(), lezioni: 110 });
+    http
+      .expectOne(`${API}/live/prossima`)
+      .flush({ prossima: null, date: opts.date ?? [] });
     if (opts.ready !== false) ready$.next();
     await fixture.whenStable();
 
@@ -210,6 +217,18 @@ describe('SubscribeComponent', () => {
     expect(el(ctx.fixture).querySelector('.subscribe__points')).toBeNull();
     // I prezzi in euro invece ci sono e ci devono essere: sono pubblici.
     expect(testo).toContain('79');
+  });
+
+  it('risponde ai dubbi: confronto col numero vero, date, recesso e limite', async () => {
+    const { fixture } = await setup({ date: ['2030-01-10T20:45:00.000Z'] });
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.confronto')!.textContent).toContain('oltre 110');
+    expect(el.querySelectorAll('.subscribe__date .riga').length).toBe(1);
+    expect(el.querySelector('.subscribe__date')!.textContent).toContain('10 gennaio');
+    const testo = el.textContent!;
+    for (const t of ['14 giorni', '10 in 24 ore', 'nessun addebito automatico'])
+      expect(testo).toContain(t);
   });
 
   it("loggato: il selettore dei punti vive solo dentro il pannello", async () => {

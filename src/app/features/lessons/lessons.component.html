@@ -40,7 +40,7 @@
           e dà subito accesso alle lezioni aperte, alle tabelle e agli esercizi.
         </p>
         <div class="row">
-          <a routerLink="/registrazione" class="btn btn--primary">Registrati gratis</a>
+          <a routerLink="/registrazione" [queryParams]="{ redirect: ritorno() }" class="btn btn--primary">Registrati gratis</a>
           <a
             class="btn btn--ghost"
             [routerLink]="['/login']"

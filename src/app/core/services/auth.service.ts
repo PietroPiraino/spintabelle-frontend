@@ -161,8 +161,11 @@ export class AuthService {
     return this.http.post<RegisterResult>(`${API}/auth/register`, payload);
   }
 
-  resendVerification(email: string): Observable<unknown> {
-    return this.http.post(`${API}/auth/resend-verification`, { email });
+  resendVerification(email: string, dove?: string): Observable<unknown> {
+    return this.http.post(`${API}/auth/resend-verification`, {
+      email,
+      ...(dove ? { dove } : {}),
+    });
   }
 
   forgotPassword(email: string): Observable<unknown> {

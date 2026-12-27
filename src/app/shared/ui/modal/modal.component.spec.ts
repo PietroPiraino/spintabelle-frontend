@@ -91,9 +91,11 @@ describe('app-modal', () => {
     const alto = document.createElement('div');
     alto.style.height = '4000px';
     document.body.appendChild(alto);
+    // Una prova precedente può aver lasciato la pagina di Karma un po' giù.
+    const prima = window.scrollY;
     try {
       window.scrollTo(0, 800);
-      expect(window.scrollY).toBe(0);
+      expect(window.scrollY).toBe(prima);
     } finally {
       alto.remove();
       window.scrollTo(0, 0);

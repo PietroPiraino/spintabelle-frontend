@@ -48,18 +48,32 @@
           </button>
           <div class="header__menu header__group-menu" role="menu" [attr.aria-label]="group.label">
             @for (child of group.children; track child.path) {
+              @if (child.esterna) {
+              <a
+                [href]="child.path"
+                target="_blank"
+                rel="noopener"
+                role="menuitem"
+                (click)="closeMenu()"
+                class="header__menu-link"
+                [class.header__menu-link--stacco]="child.stacco"
+                >{{ child.label }}</a
+              >
+              } @else if (!child.soloDentro || auth.isAuthenticated()) {
               <a
                 [routerLink]="child.path"
                 routerLinkActive="is-active"
                 role="menuitem"
                 (click)="closeMenu()"
                 class="header__menu-link"
+                [class.header__menu-link--stacco]="child.stacco"
               >
                 {{ child.label }}
                 @if (child.isNew) {
                   <span class="header__new">Nuovo</span>
                 }
               </a>
+              }
             }
           </div>
         </div>
@@ -112,7 +126,7 @@
                    cioè ~16,9px. A 20px l'icona sborda e su telefono, dove le
                    tre voci diventano pillole in `flex: 1`, le deforma. -->
               <span class="header__theme-icon"><app-icon [name]="t.icon" [size]="16" /></span>
-              {{ t.name }}
+              <span class="header__theme-nome">{{ t.name }}</span>
               @if (t.value === themeService.theme()) {
                 <span class="header__theme-check"><app-icon name="check" [size]="14" /></span>
               }
@@ -150,6 +164,7 @@
             title="Il mio account"
           >
             <span class="header__user-dot" aria-hidden="true"></span>
+            <span class="header__user-voce">Il mio account</span>
             <span class="header__user-name">{{ auth.displayName() }}</span>
           </a>
           <button type="button" class="btn btn--ghost btn--sm" (click)="logout()">Esci</button>

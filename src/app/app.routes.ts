@@ -236,7 +236,7 @@ export const routes: Routes = [
     title: 'Abbonati — Best Fish Forever',
     data: {
       description:
-        'Abbonati a Best Fish Forever: lezioni video, tabelle GTO, allenamento e due live a settimana per Spin & Go e Twister. Un solo piano, tutto incluso.',
+        'Cosa è gratis e cosa comprende l’abbonamento a Best Fish Forever: archivio video e due lezioni dal vivo a settimana. 30 giorni, nessun rinnovo automatico.',
     },
   },
   {

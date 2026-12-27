@@ -75,13 +75,29 @@ describe('RegisterComponent — la destinazione dopo il primo accesso', () => {
 
   it('senza destinazione il testo e i link restano quelli di sempre', async () => {
     fixture.detectChanges();
-    expect(el.textContent).toContain('accedere alle lezioni della scuola');
+    expect(el.textContent).toContain('È gratis');
     const accedi = el.querySelector<HTMLAnchorElement>(
       '.auth-card__footer a[href^="/login"]',
     );
     expect(accedi?.getAttribute('href')).toBe('/login');
     await registra();
     expect(vaiAllAccesso()?.getAttribute('href')).toBe('/login');
+    expect('dove' in (inviati[0] as object)).toBe(false);
+  });
+
+  it('la pagina di partenza va al server, e il pulsante la nomina', async () => {
+    fixture.componentRef.setInput('redirect', '/abbonati');
+    fixture.detectChanges();
+    await registra();
+    expect(inviati).toEqual([jasmine.objectContaining({ dove: '/abbonati' })]);
+    expect(vaiAllAccesso()?.getAttribute('href')).toBe('/login?redirect=%2Fabbonati');
+  });
+
+  it('⚠️ una pagina fuori elenco non si manda al server', async () => {
+    fixture.componentRef.setInput('redirect', '/account');
+    fixture.detectChanges();
+    await registra();
+    expect('dove' in (inviati[0] as object)).toBe(false);
   });
 
   it('⚠️ le condizioni d’uso: mai spuntate in partenza, obbligatorie, e parte la versione letta', async () => {

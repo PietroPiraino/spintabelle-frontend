@@ -535,6 +535,38 @@ function approfondimentiHtml(articolo) {
 }
 
 /**
+ * «Prossimo passo»: dall'articolo all'account gratuito. Stessi testi di
+ * `shared/ui/prossimo-passo/passo-news.ts`, che la Function non puo' importare;
+ * li confronta `scripts/lib/prossimo-passo.test.mjs`.
+ */
+const PASSO = {
+  titolo: 'Studia il formato con noi',
+  testo:
+    'Best Fish Forever è la scuola italiana di poker per Spin & Go e Twister. Le tabelle preflop e gli esercizi di allenamento sono gratuiti.',
+  passi: [
+    ['Apri le tabelle', '/tabelle'],
+    ['Allenati', '/allenamento'],
+  ],
+  nota: 'Basta un account gratuito.',
+};
+
+function prossimoPassoHtml() {
+  return [
+    '<aside class="passo">',
+    `<p class="passo__titolo">${escapeHtml(PASSO.titolo)}</p>`,
+    `<p class="passo__testo">${escapeHtml(PASSO.testo)}</p>`,
+    '<div class="passo__azioni">',
+    ...PASSO.passi.map(
+      ([etichetta, percorso], i) =>
+        `<a href="/registrazione?redirect=${encodeURIComponent(percorso)}" rel="nofollow" class="btn btn--sm btn--${i ? 'ghost' : 'primary'}">${escapeHtml(etichetta)}</a>`,
+    ),
+    `<span class="passo__nota">${escapeHtml(PASSO.nota)}</span>`,
+    '</div>',
+    '</aside>',
+  ].join('\n');
+}
+
+/**
  * «Fonti»: l'elenco degli articoli da cui il pezzo ha preso i fatti.
  *
  * ⚠️ E' UNA PROMESSA PUBBLICATA, non un ornamento: la policy editoriale e la
@@ -705,6 +737,7 @@ export function renderArticolo(scheletro, articolo, chiave) {
     // l'invito a condividere. Sopra il corpo sarebbe un'uscita offerta a chi non
     // ha ancora letto niente.
     approfondimentiHtml(dati),
+    prossimoPassoHtml(),
     // ⚠️ ULTIMO figlio dell'`<article>`, come nel componente Angular: la
     // condivisione si offre a chi ha finito di leggere, non a chi deve ancora
     // cominciare. I tre collegamenti stanno anche qui perche' sono `<a href>` e

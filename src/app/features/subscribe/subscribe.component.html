@@ -17,12 +17,14 @@
       <p class="subscribe__guest">
         Per abbonarti serve un account:
         <a routerLink="/login" [queryParams]="{ redirect: '/abbonati' }">accedi</a>
-        o <a routerLink="/registrazione">registrati</a>.
+        o <a routerLink="/registrazione" [queryParams]="{ redirect: '/abbonati' }">registrati</a>.
       </p>
     }
 
     @if (loading()) {
-      <div class="spinner" role="status" aria-label="Caricamento"></div>
+      <div class="subscribe__attesa">
+        <div class="spinner" role="status" aria-label="Caricamento"></div>
+      </div>
     } @else if (loadError()) {
       <div class="form-feedback is-error" role="alert">
         {{ loadError() }}
@@ -440,6 +442,90 @@
         }
       }
     }
+
+    <!--
+      Per chi sta decidendo. Fuori da ogni @if dell'acquisto: è il testo che
+      legge Google. ⚠️ Niente punti BFF qui (art. 9): la pagina è pubblica.
+    -->
+    <section class="subscribe__info" aria-labelledby="ab-confronto">
+      <h2 id="ab-confronto">Cosa cambia con l'abbonamento</h2>
+      <table class="confronto">
+        <thead>
+          <tr>
+            <th scope="col"><span class="visually-hidden">Cosa</span></th>
+            <th scope="col">Account gratuito</th>
+            <th scope="col">Abbonamento</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (r of confronto(); track r.cosa) {
+            <tr>
+              <th scope="row">{{ r.cosa }}</th>
+              <td [class.is-no]="!r.gratis">{{ r.gratis || 'No' }}</td>
+              <td>{{ r.abbonato }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </section>
+
+    <section class="subscribe__info" aria-labelledby="ab-date">
+      <h2 id="ab-date">Le prossime lezioni dal vivo</h2>
+      <!-- Solo nel browser: scritte nell'HTML del build invecchierebbero. -->
+      <div class="subscribe__date" aria-live="polite">
+        @if (date(); as elenco) {
+          @if (elenco.length) {
+            <ul class="lista-righe" role="list">
+              @for (d of elenco; track d) {
+                <li class="riga">{{ quando(d) }}</li>
+              }
+            </ul>
+          } @else {
+            <p>Adesso in calendario non ce ne sono: le date nuove compaiono qui.</p>
+          }
+        }
+      </div>
+      <p>
+        Durano poco più di un'ora e si svolgono in una sala dentro il sito. Se
+        ne perdi una, di solito trovi la registrazione nell'archivio.
+      </p>
+    </section>
+
+    <section class="subscribe__info" aria-labelledby="ab-come">
+      <h2 id="ab-come">Come funziona</h2>
+      <ol class="subscribe__steps">
+        <li>
+          <strong>Crei l'account e premi «Abbonati».</strong> Ti diciamo quanto e
+          a chi inviare.
+        </li>
+        <li>
+          <strong>Paghi con PayPal o Skrill</strong> e ci mandi la richiesta dal
+          sito.
+        </li>
+        <li>
+          <strong>Controlliamo il pagamento e ti attiviamo.</strong> Lo fa una
+          persona, non un programma: ti arriva un'email appena puoi entrare.
+        </li>
+      </ol>
+    </section>
+
+    <section class="subscribe__info" aria-labelledby="ab-faq">
+      <h2 id="ab-faq">Domande frequenti</h2>
+      <div class="faq">
+        @for (item of faq; track item.q) {
+          <details class="faq__item">
+            <summary class="faq__sum"><h3 class="faq__q">{{ item.q }}</h3></summary>
+            <p class="faq__a">{{ item.a }}</p>
+          </details>
+        }
+      </div>
+      <p>
+        Le regole complete sono nelle
+        <a routerLink="/condizioni-uso">condizioni d'uso</a>. Hai un altro dubbio?
+        <a [href]="discord" target="_blank" rel="noopener">Scrivici su Discord</a>
+        prima di abbonarti.
+      </p>
+    </section>
 
     <p class="subscribe__credits">
       Modello 3D:
