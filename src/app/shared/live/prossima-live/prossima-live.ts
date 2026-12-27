@@ -53,6 +53,8 @@ export class ProssimaLiveService {
   /** Una pagina che la mostra è aperta. */
   private readonly richiesta = signal(0);
   private letta = { per: '', at: 0 };
+  /** La risposta è arrivata: da qui «nessuna riga» vuol dire «nessuna live». */
+  readonly pronta = signal(false);
 
   constructor() {
     effect(() => {
@@ -74,20 +76,25 @@ export class ProssimaLiveService {
     // cambiando utente la risposta di prima non vale più
     this.pubblica.set(null);
     this.elenco.set(null);
+    this.pronta.set(false);
     // un errore = nessuna riga: è un promemoria, non deve lamentarsi in home
     if (chi === 'anonimo')
       this.api
         .prossima()
         .pipe(catchError(() => of({ prossima: null })))
         .subscribe((r) => {
-          if (this.letta.per === chi) this.pubblica.set(r.prossima);
+          if (this.letta.per !== chi) return;
+          this.pubblica.set(r.prossima);
+          this.pronta.set(true);
         });
     else
       this.api
         .getSessions()
         .pipe(catchError(() => of([] as LiveSession[])))
         .subscribe((r) => {
-          if (this.letta.per === chi) this.elenco.set(r);
+          if (this.letta.per !== chi) return;
+          this.elenco.set(r);
+          this.pronta.set(true);
         });
   }
 

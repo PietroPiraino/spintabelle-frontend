@@ -20,5 +20,12 @@ export const SOCIAL_LINKS = {
   youtubeIscriviti:
     'https://www.youtube.com/@Best_Fish_Forever?sub_confirmation=1',
   discord: 'https://discord.gg/CfeumbbdEg',
+  /**
+   * Il canale dove si prenotano le review. ⚠️ Lo vede solo chi ha il ruolo
+   * Squalo sul server: chi non ce l'ha apre Discord e non trova niente, quindi
+   * accanto al link va detto come farselo dare.
+   */
+  discordPrenotazioni:
+    'https://discord.com/channels/1269300608242946049/1565415810867138751',
   instagram: 'https://www.instagram.com/bestfishforever/',
 } as const;

@@ -60,6 +60,16 @@ const flush = async (): Promise<void> => {
   await new Promise((r) => setTimeout(r));
 };
 
+/** Comincia fra tre giorni: titolo e orario si dicono anche prima di entrare. */
+const sessione = {
+  id: 'sess-1',
+  title: 'Bastogne87 • Bui contro bui',
+  startsAt: new Date(Date.now() + 3 * 86_400_000).toISOString(),
+  stakes: 'HIGH',
+  mode: 'LIVEKIT',
+  locked: false,
+};
+
 type Probe = { state: () => string; role: () => string };
 type RosterProbe = {
   rebuildRoster: () => void;
@@ -85,7 +95,10 @@ describe('LiveRoomComponent', () => {
         provideZonelessChangeDetection(),
         provideRouter([]),
         { provide: LIVEKIT_LOADER, useValue: loadSpy },
-        { provide: LiveService, useValue: { getRoomToken, ...extra } },
+        {
+          provide: LiveService,
+          useValue: { getRoomToken, info: () => of(sessione), ...extra },
+        },
         {
           provide: ActivatedRoute,
           useValue: { snapshot: { paramMap: { get: () => 'sess-1' } } },
@@ -235,6 +248,36 @@ describe('LiveRoomComponent', () => {
     probe.applyRecording(true);
     expect(probe.recElapsed()).toBe('00:00');
     fixture.destroy();
+  });
+
+  it('titolo e orario ci sono sempre; caduta la rete, la prima cosa è «Rientra»', async () => {
+    configure(
+      jasmine
+        .createSpy('getRoomToken')
+        .and.returnValue(throwError(() => ({ status: 403 }))),
+    );
+    const fixture = create();
+    await flush();
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.live-room__cosa')?.textContent).toContain(
+      'Bui contro bui',
+    );
+    const c = fixture.componentInstance as unknown as {
+      state: { set(v: string): void };
+      caduta: { set(v: string): void };
+      ricarica(): void;
+    };
+    const ricarica = spyOn(c, 'ricarica');
+    c.caduta.set('La connessione alla sala è caduta. La lezione continua.');
+    c.state.set('caduta');
+    fixture.detectChanges();
+    const bottone = el.querySelector<HTMLButtonElement>(
+      '.live-room__consent-actions .btn--primary',
+    )!;
+    expect(bottone.textContent).toContain('Rientra');
+    bottone.click();
+    expect(ricarica).toHaveBeenCalled();
   });
 
   describe('una sola registrazione per sessione (23/09/2026)', () => {

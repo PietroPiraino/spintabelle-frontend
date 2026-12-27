@@ -11,6 +11,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -20,10 +21,16 @@ import type {
   RemoteParticipant,
   Track,
 } from 'livekit-client';
+import type { LiveSession } from '../../core/models/api.models';
 import { AuthService } from '../../core/services/auth.service';
 import { LiveService } from '../../core/services/live.service';
 import { LIVEKIT_LOADER } from '../../shared/sdk/livekit-loader';
 import { apiErrorMessage } from '../../core/utils/http-error';
+import {
+  orologio,
+  quandoEsteso,
+  statoSessione,
+} from '../../shared/live/stato-sessione';
 import { CondizioniAccettaComponent } from '../../shared/ui/condizioni/condizioni-accetta.component';
 import { DivietoCopiaComponent } from '../../shared/ui/condizioni/divieto-copia.component';
 import { IconComponent } from '../../shared/ui/icon/icon.component';
@@ -34,6 +41,7 @@ type RoomState =
   | 'connected'
   | 'denied'
   | 'error'
+  | 'caduta'
   | 'ended'
   | 'consent'
   | 'condizioni';
@@ -94,6 +102,23 @@ export class LiveRoomComponent implements OnDestroy {
   private readonly pipRef = viewChild<ElementRef<HTMLDivElement>>('pip');
 
   protected readonly id = signal('');
+  /** Titolo e orario: si dicono sempre, anche prima di entrare. */
+  protected readonly sessione = signal<LiveSession | null>(null);
+  private readonly adesso = orologio();
+  protected readonly quando = computed(() => {
+    const s = this.sessione();
+    return s ? quandoEsteso(s.startsAt, this.adesso()) : '';
+  });
+  /**
+   * Manca più di un'ora: chi arriva da un vecchio link leggeva «comincerà a
+   * breve» anche con giorni d'anticipo.
+   */
+  protected readonly inAnticipo = computed(() => {
+    const s = this.sessione();
+    return !!s && statoSessione(s, this.adesso()) === 'programmata';
+  });
+  /** Perché si è usciti dalla sala senza volerlo. */
+  protected readonly caduta = signal('');
   protected readonly state = signal<RoomState>('connecting');
   protected readonly error = signal<string | null>(null);
   protected readonly role = signal<'coach' | 'audience'>('audience');
@@ -220,6 +245,15 @@ export class LiveRoomComponent implements OnDestroy {
   constructor() {
     const id = this.route.snapshot.paramMap.get('id') ?? '';
     this.id.set(id);
+    // Best-effort: senza titolo si entra lo stesso.
+    if (id)
+      this.liveApi
+        .info(id)
+        .pipe(takeUntilDestroyed())
+        .subscribe({
+          next: (s) => this.sessione.set(s),
+          error: () => undefined,
+        });
     // Chat: scrolla in fondo all'arrivo/invio di un messaggio. Zoneless → il
     // render del nuovo messaggio è schedulato: rinvio lo scroll a un rAF.
     effect(() => {
@@ -383,8 +417,17 @@ export class LiveRoomComponent implements OnDestroy {
           // se il coach ha terminato la live, la stanza viene eliminata → messaggio dedicato
           if (reason === LK.DisconnectReason.ROOM_DELETED) {
             this.state.set('ended');
+          } else if (reason === LK.DisconnectReason.PARTICIPANT_REMOVED) {
+            this.fail('Il coach ti ha fatto uscire dalla sala.');
           } else {
-            this.fail('Disconnesso dalla sala live.');
+            // Rete caduta, telefono in blocco, seconda scheda aperta: la lezione
+            // continua, e la cosa da offrire per prima è rientrare.
+            this.caduta.set(
+              reason === LK.DisconnectReason.DUPLICATE_IDENTITY
+                ? 'Sei entrato in sala da un altro dispositivo o da un’altra scheda.'
+                : 'La connessione alla sala è caduta. La lezione continua.',
+            );
+            this.state.set('caduta');
           }
         });
 

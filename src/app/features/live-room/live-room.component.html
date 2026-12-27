@@ -170,6 +170,13 @@
       }
     </div>
 
+    @if (sessione(); as s) {
+      <p class="live-room__cosa">
+        <strong>{{ s.title }}</strong>
+        <span>{{ quando() }}</span>
+      </p>
+    }
+
     @if (reconnecting()) {
       <div class="form-feedback is-info" role="status">
         Riconnessione in corso…
@@ -201,6 +208,18 @@
           </button>
         </div>
       }
+      @case ('caduta') {
+        <div class="empty-state">
+          <app-icon class="empty-state__icona" name="alert-triangle" [size]="32" />
+          <p role="alert">{{ caduta() }}</p>
+          <div class="live-room__consent-actions">
+            <button type="button" class="btn btn--primary" (click)="rientra()">
+              Rientra
+            </button>
+            <a routerLink="/live" class="btn btn--ghost">Torna alle live</a>
+          </div>
+        </div>
+      }
       @case ('ended') {
         <div class="empty-state">
           <app-icon class="empty-state__icona" name="hand" [size]="32" />
@@ -224,7 +243,8 @@
             </div>
           } @else {
             <p class="live-room__ended-nota">
-              Se il coach riapre la sala, puoi rientrare da qui.
+              Se è stata registrata la trovi nella pagina Live, fra le ultime
+              lezioni. Se il coach riapre la sala, puoi rientrare da qui.
             </p>
             <div class="live-room__consent-actions">
               <a routerLink="/live" class="btn btn--primary">Torna alle live</a>
@@ -334,7 +354,11 @@
                 <p>Attiva la fotocamera o condividi lo schermo per iniziare la trasmissione.</p>
               } @else {
                 <p class="live-room__placeholder-title">In attesa del coach</p>
-                <p>La trasmissione non è ancora attiva. Resta in sala: comincerà a breve. Puoi intanto usare la chat.</p>
+                @if (inAnticipo()) {
+                  <p>Sei in anticipo: la lezione comincia {{ quando() }}. Torna qui poco prima.</p>
+                } @else {
+                  <p>La trasmissione non è ancora attiva. Resta in sala: comincerà a breve. Puoi intanto usare la chat.</p>
+                }
               }
             </div>
           }

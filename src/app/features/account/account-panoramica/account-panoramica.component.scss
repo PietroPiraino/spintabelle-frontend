@@ -1,5 +1,11 @@
 // La Panoramica: quattro tessere su `.tessere` (account-shared).
 
+// Il posto della riga c'è sempre: la risposta arriva dopo la pagina.
+.prossima {
+  min-height: 48px;
+  margin-bottom: 1.2rem;
+}
+
 // La richiesta in attesa / rifiutata sotto la riga del ruolo: un filetto la
 // stacca, così un rinnovo pendente su un tier attivo si legge come una
 // seconda riga e non come la continuazione della prima.

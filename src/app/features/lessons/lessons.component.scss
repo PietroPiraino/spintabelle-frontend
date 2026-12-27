@@ -215,6 +215,160 @@
   margin-top: auto;
 }
 
+// Data e durata a sinistra, il link da copiare a destra.
+.lesson-card__dati {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+// ⚠️ 44px dichiarati: il margine negativo assorbe l'altezza in più, o ogni card
+// crescerebbe di una riga vuota per un'icona da 17px.
+.lesson-card__copia {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin: -0.7rem -0.6rem -0.7rem 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--copper-testo);
+  }
+}
+
+.lesson-card__riprendi {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: color-mix(in srgb, var(--copper-500) 12%, var(--surface-1));
+  color: var(--text);
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    background: color-mix(in srgb, var(--copper-500) 22%, var(--surface-1));
+  }
+}
+
+// ── In cima: prossima live e lezione del link ───────────────────────────────
+
+// Il posto della riga c'è sempre, piena o vuota: arriva dopo la pagina.
+.btn--sm {
+  min-height: 44px;
+}
+
+.lessons__live {
+  min-height: 48px;
+  margin-bottom: 1.2rem;
+}
+
+.lessons__aperta {
+  position: relative;
+  // L'altezza della card piena: la lezione arriva dopo la pagina.
+  min-height: 306px;
+  // l'intestazione del sito è fissa: senza, coprirebbe il titolo della card
+  scroll-margin-top: 6rem;
+
+  &:focus {
+    outline: none;
+  }
+
+  // il posto della ✕, in alto a destra
+  .lesson-card__eyebrow {
+    padding-right: 2.6rem;
+  }
+}
+
+.lessons__aperta-attesa {
+  grid-column: 1 / -1;
+  height: 100%;
+}
+
+.lessons__aperta-testo {
+  grid-column: 1 / -1;
+  align-self: center;
+  display: grid;
+  gap: 0.8rem;
+  justify-items: start;
+  padding: 1.6rem 3.4rem 1.6rem 1.8rem;
+}
+
+.lessons__aperta-chiudi {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--surface-1);
+  color: var(--text);
+  cursor: pointer;
+}
+
+@media (max-width: 760px) {
+  .lessons__aperta {
+    min-height: 620px;
+  }
+}
+
+// ── «Comincia da qui» e lezioni gratuite ────────────────────────────────────
+
+.lessons__partenza,
+.lessons__gratuite {
+  margin-bottom: 2.6rem;
+
+  h2 {
+    margin-bottom: 0.2rem;
+    font-size: clamp(1.2rem, 2.4vw, 1.5rem);
+  }
+
+  > p {
+    margin-bottom: 1rem;
+    color: var(--text-muted);
+  }
+}
+
+// Numero, titolo, comando: tre colonne anche sul telefono, ci stanno.
+.lessons__partenza .riga {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.lessons__gratuite > .btn {
+  margin-top: 1.4rem;
+}
+
+.lessons__posto {
+  flex: none;
+  width: 1.8rem;
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  font-weight: 700;
+  text-align: center;
+  color: var(--text-muted);
+
+  .is-prossima & {
+    color: var(--copper-testo);
+  }
+}
+
 // ── Intestazione dei risultati e chip dei filtri attivi ──────────────────────
 
 .lessons__risultati {

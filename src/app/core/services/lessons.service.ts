@@ -107,6 +107,16 @@ export class LessonsService {
     );
   }
 
+  /** Una lezione sola: è ciò che apre un link `/lezioni?lezione=<id>`. */
+  lezione(id: string): Observable<Lesson> {
+    return this.http.get<Lesson>(`${API}/lessons/${id}`);
+  }
+
+  /** «Comincia da qui», nell'ordine scelto dalla scuola; vuoto se non c'è. */
+  partenza(): Observable<Lesson[]> {
+    return this.http.get<Lesson[]>(`${API}/lessons/partenza`);
+  }
+
   /** Lezioni già aperte dall'utente (badge "già visto"). */
   myViews(): Observable<LessonViewSummary[]> {
     return this.http.get<LessonViewSummary[]>(`${API}/lessons/my-views`);

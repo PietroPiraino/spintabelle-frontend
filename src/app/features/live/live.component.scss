@@ -120,6 +120,14 @@
   box-shadow: var(--glow-copper);
 }
 
+.btn--sm {
+  min-height: 44px;
+}
+
+.live__prossime + .live__intro {
+  margin-bottom: 0.9rem;
+}
+
 // «comincia fra 42 minuti» / «la stanza apre un'ora prima»: è
 // un'INFORMAZIONE, non un comando spento. Vedi il commento nel template.
 .live-card__conto,
@@ -209,9 +217,39 @@
   color: var(--text-faint);
 }
 
+// Il tema della lezione: due righe, o l'elenco smette di leggersi in fretta.
+.live-riga__desc {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+}
+
 .live-riga__azione {
   flex: 0 0 auto;
   margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.live-riga__cal {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--copper-testo);
+  }
 }
 
 // Sotto i 640px la riga si impila: data e badge sulla stessa linea, il titolo

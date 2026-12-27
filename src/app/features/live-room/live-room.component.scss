@@ -25,6 +25,18 @@
     flex-wrap: wrap;
   }
 
+  // Che lezione è e quando comincia: c'è in ogni stato, anche prima di entrare.
+  &__cosa {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2rem 0.8rem;
+    margin-bottom: 1rem;
+
+    span {
+      color: var(--text-muted);
+    }
+  }
+
   // Indicatore REC: overlay sull'angolo dello stage → resta visibile anche in
   // fullscreen (la top bar lì sparisce). Colore da token, dot pulsante.
   &__rec {

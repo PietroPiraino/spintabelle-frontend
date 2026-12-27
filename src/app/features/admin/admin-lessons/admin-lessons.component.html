@@ -79,7 +79,7 @@
                     <span class="admin-table__ident-riga">
                       <strong [title]="lesson.title">{{ lesson.title }}</strong>
                     </span>
-                    @if (lesson.tags.length > 0) {
+                    @if (sotto(lesson)) {
                       <span class="admin-table__sub" [title]="sotto(lesson)">
                         {{ sotto(lesson) }}
                       </span>
@@ -269,6 +269,29 @@
         />
         @if (form.controls.videoDate.touched && form.controls.videoDate.invalid) {
           <span class="field-error">Indica la data del video.</span>
+        }
+      </div>
+
+      <div class="field">
+        <label for="ordinePartenza">Posto in «Comincia da qui»</label>
+        <input
+          id="ordinePartenza"
+          type="number"
+          min="1"
+          max="99"
+          step="1"
+          inputmode="numeric"
+          class="input"
+          formControlName="ordinePartenza"
+          aria-describedby="ordinePartenza-aiuto"
+          [class.is-invalid]="form.controls.ordinePartenza.invalid"
+        />
+        <p id="ordinePartenza-aiuto" class="admin-nota">
+          1 è la prima da vedere. Vuoto: la lezione non è nel percorso. Finché non
+          ne scegli nessuna, la sezione non compare.
+        </p>
+        @if (form.controls.ordinePartenza.invalid) {
+          <span class="field-error">Scrivi un numero da 1 a 99, o lascia vuoto.</span>
         }
       </div>
 

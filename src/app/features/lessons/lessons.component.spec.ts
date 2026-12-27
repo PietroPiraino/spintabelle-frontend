@@ -66,7 +66,7 @@ describe('LessonsComponent (lista paginata, filtri server-side)', () => {
     TestBed.inject(AuthService).user.set({
       id: 'u1',
       email: 'test@bestfishforever.it',
-      role: 'USER',
+      role: 'SQUALO',
       verified: true,
       condizioniUsoVersione: CONDIZIONI_VERSIONE,
     });
@@ -76,6 +76,7 @@ describe('LessonsComponent (lista paginata, filtri server-side)', () => {
     http.expectOne(`${API}/lessons/tags`).flush(['icm', '3bet']);
     // e con loro le lezioni già viste (badge "già visto"): una sola richiesta
     // per sessione, best-effort — va comunque consumata o http.verify() fallisce
+    http.expectOne(`${API}/lessons/partenza`).flush([]);
     http.expectOne(`${API}/lessons/my-views`).flush([]);
     // ⚠️ Terza chiamata dell'effect: i conteggi per categoria. Va consumata o
     // `afterEach(http.verify())` fa fallire OGNI spec del blocco, con un
@@ -309,7 +310,8 @@ describe('LessonsComponent (lista paginata, filtri server-side)', () => {
     fixture.detectChanges();
 
     expect(el.querySelector<HTMLIFrameElement>('iframe')!.src).toBe(URL_VIDEO);
-    expect(el.textContent).toContain('Vista');
+    // Aperta un attimo fa: dire «Vista» adesso sarebbe falso.
+    expect(el.textContent).not.toContain('Vista');
   });
 
   it('⚠️ oltre il limite la card dice quando si sblocca la prossima', async () => {
@@ -454,12 +456,13 @@ describe('LessonsComponent — evidenza, chip dei filtri, taglio dei tag', () =>
     TestBed.inject(AuthService).user.set({
       id: 'u1',
       email: 'test@bestfishforever.it',
-      role: 'USER',
+      role: 'SQUALO',
       verified: true,
       condizioniUsoVersione: CONDIZIONI_VERSIONE,
     });
     fixture.detectChanges();
     http.expectOne(`${API}/lessons/tags`).flush(['icm', '3bet']);
+    http.expectOne(`${API}/lessons/partenza`).flush([]);
     http.expectOne(`${API}/lessons/my-views`).flush([]);
     // ⚠️ Terza chiamata dell'effect: i conteggi per categoria. Va consumata o
     // `afterEach(http.verify())` fa fallire OGNI spec del blocco, con un
@@ -666,12 +669,13 @@ describe('LessonsComponent — fila degli argomenti, adattiva', () => {
     TestBed.inject(AuthService).user.set({
       id: 'u1',
       email: 'test@bestfishforever.it',
-      role: 'USER',
+      role: 'SQUALO',
       verified: true,
       condizioniUsoVersione: CONDIZIONI_VERSIONE,
     });
     fixture.detectChanges();
     http.expectOne(`${API}/lessons/tags`).flush(tags);
+    http.expectOne(`${API}/lessons/partenza`).flush([]);
     http.expectOne(`${API}/lessons/my-views`).flush([]);
     // ⚠️ Terza chiamata dell'effect: i conteggi per categoria. Va consumata o
     // `afterEach(http.verify())` fa fallire OGNI spec del blocco, con un
@@ -770,12 +774,13 @@ describe('LessonsComponent — categorie', () => {
     TestBed.inject(AuthService).user.set({
       id: 'u1',
       email: 'test@bestfishforever.it',
-      role: 'USER',
+      role: 'SQUALO',
       verified: true,
       condizioniUsoVersione: CONDIZIONI_VERSIONE,
     });
     fixture.detectChanges();
     http.expectOne(isTags).flush(['icm', '3bet']);
+    http.expectOne(`${API}/lessons/partenza`).flush([]);
     http.expectOne(`${API}/lessons/my-views`).flush([]);
     http.expectOne(`${API}/lessons/sommario`).flush(SOMMARIO);
     http.expectOne(isList).flush(pageOf([lessonOf('a'), lessonOf('b')], 1, 18));
@@ -885,6 +890,7 @@ describe('LessonsComponent — categorie', () => {
     const f2 = TestBed.createComponent(LessonsComponent);
     f2.detectChanges();
     http.expectOne(isTags).flush([]);
+    http.expectOne(`${API}/lessons/partenza`).flush([]);
     http.expectOne(`${API}/lessons/my-views`).flush([]);
     http
       .expectOne(`${API}/lessons/sommario`)

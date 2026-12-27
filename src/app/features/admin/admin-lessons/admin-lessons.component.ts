@@ -92,6 +92,11 @@ export class AdminLessonsComponent {
     // anteprima gratuita: la lezione resta visibile a tutti i registrati
     freePreview: [false],
     videoDate: ['', Validators.required],
+    // Posto nel percorso «Comincia da qui» di /lezioni; vuoto = non ne fa parte.
+    ordinePartenza: [
+      null as number | null,
+      [Validators.min(1), Validators.max(99)],
+    ],
     // Solo in creazione: Discord ed email agli abbonati. ⚠️ In modifica non si
     // mostra e non si manda: il server la rifiuta.
     avvisaIscritti: [true],
@@ -138,7 +143,8 @@ export class AdminLessonsComponent {
   }
 
   /**
-   * Il sotto-testo della cella d'identità: gli argomenti della lezione.
+   * Il sotto-testo della cella d'identità: il posto in «Comincia da qui»,
+   * se c'è, e gli argomenti della lezione.
    *
    * ⚠️ Esiste per essere chiamato DUE volte — una per il testo, una per il
    * `title` — dallo stesso posto. Componendolo nel template si scriverebbe la
@@ -147,7 +153,10 @@ export class AdminLessonsComponent {
    * che mente è peggio di un testo tagliato, perché non c'è modo di accorgersene.
    */
   protected sotto(lesson: Lesson): string {
-    return lesson.tags.join(' · ');
+    const posto = lesson.ordinePartenza
+      ? [`Comincia da qui: ${lesson.ordinePartenza}`]
+      : [];
+    return [...posto, ...lesson.tags].join(' · ');
   }
 
   /** Converte una data ISO nel formato YYYY-MM-DD richiesto da input[type=date]. */
@@ -224,6 +233,7 @@ export class AdminLessonsComponent {
       // stato "gratis" corrente: dedotto dalla visibilità USER
       freePreview: lesson.visibility === 'USER',
       videoDate: this.toDateInput(lesson.videoDate),
+      ordinePartenza: lesson.ordinePartenza ?? null,
     });
     this.selectedTags.set([...lesson.tags]);
     // ⚠️ La baseline si scrive DOPO il patch, o la modale nasce già sporca e il
@@ -263,6 +273,7 @@ export class AdminLessonsComponent {
       stakes,
       freePreview,
       videoDate,
+      ordinePartenza,
       avvisaIscritti,
     } = this.form.getRawValue();
     const payload = {
@@ -278,6 +289,10 @@ export class AdminLessonsComponent {
       // «nessuna categoria». È anche ciò che permette di ri-salvare una lezione
       // non ancora classificata senza doverla classificare adesso.
       ...(categoria ? { categoria } : {}),
+      // `null` solo in modifica: è ciò che toglie la lezione dal percorso.
+      ...(ordinePartenza || this.editingId()
+        ? { ordinePartenza: ordinePartenza || null }
+        : {}),
     };
 
     const id = this.editingId();

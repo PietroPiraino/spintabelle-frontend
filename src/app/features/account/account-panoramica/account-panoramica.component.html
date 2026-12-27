@@ -1,3 +1,7 @@
+<div class="prossima">
+  <app-prossima-live vuoto="Nessuna lezione dal vivo in programma, per ora." />
+</div>
+
 <div class="tessere">
   <!-- ── Il tuo accesso ─────────────────────────────────────────────────── -->
   <section class="card card--pad blocco" aria-labelledby="acc-accesso">
@@ -187,8 +191,9 @@
         @if (percorsoDati(); as d) {
           @if (percorsoVuoto()) {
             <p class="blocco__intro">
-              Il tuo percorso comincia dalle
-              <a routerLink="/lezioni">lezioni</a> e dall'<a routerLink="/allenamento">allenamento</a>.
+              Il tuo percorso comincia dalle <a routerLink="/lezioni">lezioni</a>,
+              dalle <a routerLink="/live">live</a> e
+              dall'<a routerLink="/allenamento">allenamento</a>.
             </p>
           } @else {
             <ul class="lista-righe" role="list">
@@ -200,7 +205,7 @@
                       <span class="riga__sub">visto fino a {{ circa(r.percentualeMax) }} · {{ r.ultimaAperturaAt | date: 'd MMM' }}</span>
                     </span>
                     <span class="riga__coda">
-                      <a routerLink="/lezioni" class="btn btn--ghost btn--sm" [attr.aria-label]="'Riprendi la lezione ' + r.titolo">
+                      <a routerLink="/lezioni" [queryParams]="{ lezione: r.lessonId }" class="btn btn--ghost btn--sm" [attr.aria-label]="'Riprendi la lezione ' + r.titolo">
                         Riprendi <app-icon name="arrow-right" [size]="14" />
                       </a>
                     </span>

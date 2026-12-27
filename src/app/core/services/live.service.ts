@@ -35,6 +35,16 @@ export class LiveService {
     );
   }
 
+  /** Le ultime lezioni con una registrazione, pronta o in arrivo. */
+  ultime(): Observable<LiveSession[]> {
+    return this.http.get<LiveSession[]>(`${API}/live/ultime`);
+  }
+
+  /** Titolo e orario di una sessione: si leggono prima di entrare in sala. */
+  info(id: string): Observable<LiveSession> {
+    return this.http.get<LiveSession>(`${API}/live/${id}/info`);
+  }
+
   /** Admin: registrazioni non riuscite dell'ultima settimana (badge «Live»). */
   pendingCount(): Observable<{ registrazioniFallite: number }> {
     return this.http.get<{ registrazioniFallite: number }>(

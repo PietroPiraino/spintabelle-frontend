@@ -20,6 +20,7 @@ import {
 import { AffiliationsService } from '../../../core/services/affiliations.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { apiErrorMessage } from '../../../core/utils/http-error';
+import { ProssimaLiveComponent } from '../../../shared/live/prossima-live/prossima-live.component';
 import { IconComponent } from '../../../shared/ui/icon/icon.component';
 import {
   formattaEur,
@@ -64,7 +65,7 @@ interface Piano {
  */
 @Component({
   selector: 'app-account-panoramica',
-  imports: [DatePipe, RouterLink, IconComponent],
+  imports: [DatePipe, RouterLink, IconComponent, ProssimaLiveComponent],
   templateUrl: './account-panoramica.component.html',
   styleUrls: ['../account-shared.scss', './account-panoramica.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

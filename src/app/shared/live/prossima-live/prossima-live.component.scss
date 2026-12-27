@@ -53,6 +53,16 @@
   font-weight: 700;
 }
 
+// Alta quanto la riga piena: chi le ha riservato il posto non si sposta.
+.pl-vuoto {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.92rem;
+}
+
 @keyframes pl-respira {
   50% {
     opacity: 0.35;

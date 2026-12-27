@@ -248,6 +248,10 @@ export interface Lesson {
   createdAt?: string;
   /** asse primario del catalogo; assente = non ancora classificata */
   categoria?: LessonCategory;
+  /** durata del video in secondi; assente finché Bunny non l'ha detta */
+  durataSec?: number;
+  /** posto in «Comincia da qui»; assente = non ne fa parte */
+  ordinePartenza?: number;
 }
 
 export interface LessonPayload {
@@ -268,6 +272,8 @@ export interface LessonPayload {
    * select sul valore vuoto prende un 400 che parla in inglese.
    */
   categoria?: LessonCategory;
+  /** Posto in «Comincia da qui»; `null` toglie la lezione dal percorso. */
+  ordinePartenza?: number | null;
   /** Solo alla creazione: Discord ed email agli abbonati. In modifica è un 400. */
   avvisaIscritti?: boolean;
 }

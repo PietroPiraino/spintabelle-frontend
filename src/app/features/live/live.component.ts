@@ -15,7 +15,10 @@ import { AuthService } from '../../core/services/auth.service';
 import { LiveService } from '../../core/services/live.service';
 import { SeoService } from '../../core/services/seo.service';
 import { apiErrorMessage } from '../../core/utils/http-error';
+import { SOCIAL_LINKS } from '../../core/social-links';
+import { CalendarioLiveComponent } from '../../shared/live/calendario-live/calendario-live.component';
 import { HeroCardsComponent } from '../../shared/ui/hero-cards/hero-cards.component';
+import { IconComponent } from '../../shared/ui/icon/icon.component';
 import {
   orologio,
   quandoManca,
@@ -26,7 +29,13 @@ import {
 
 @Component({
   selector: 'app-live',
-  imports: [DatePipe, RouterLink, HeroCardsComponent],
+  imports: [
+    DatePipe,
+    RouterLink,
+    HeroCardsComponent,
+    IconComponent,
+    CalendarioLiveComponent,
+  ],
   templateUrl: './live.component.html',
   styleUrl: './live.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -43,6 +52,9 @@ export class LiveComponent {
   protected readonly sessions = signal<LiveSession[] | null>(null);
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
+  /** Le ultime lezioni con una registrazione. Vuoto = la sezione non c'è. */
+  protected readonly ultime = signal<LiveSession[]>([]);
+  protected readonly discordPrenotazioni = SOCIAL_LINKS.discordPrenotazioni;
 
   /** Il calendario è già stato caricato per questo utente (guardia dell'effect). */
   private loadedForUserId: string | null = null;
@@ -95,7 +107,14 @@ export class LiveComponent {
       }
       if (this.loadedForUserId === user.id) return;
       this.loadedForUserId = user.id;
-      untracked(() => this.load());
+      untracked(() => {
+        this.load();
+        // Best-effort: il calendario vale anche senza le lezioni passate.
+        this.liveApi.ultime().subscribe({
+          next: (l) => this.ultime.set(l),
+          error: () => undefined,
+        });
+      });
     });
   }
 
@@ -154,11 +173,30 @@ export class LiveComponent {
     sessioneInEvidenza(this.sessions() ?? [], this.adesso()),
   );
 
-  /** Tutte le altre, nell'ordine in cui arrivano dal server. */
+  /**
+   * Tutte le altre ancora da fare, nell'ordine in cui arrivano dal server.
+   * ⚠️ Senza quelle finite: il server le tiene in elenco per tre ore, e sotto
+   * «Prossime sessioni» una lezione chiusa sembrava ancora da venire.
+   */
   protected readonly altre = computed(() => {
-    const elenco = this.sessions();
     const prima = this.inEvidenza();
-    if (!elenco) return [];
-    return prima ? elenco.filter((s) => s.id !== prima.id) : elenco;
+    return (this.sessions() ?? []).filter(
+      (s) => s.id !== prima?.id && this.stato(s) !== 'terminata',
+    );
   });
+
+  /** Quelle che hanno senso in un calendario: aperte a chi guarda, e future. */
+  protected readonly daCalendario = computed(() =>
+    (this.sessions() ?? []).filter(
+      (s) => !s.locked && new Date(s.startsAt).getTime() > this.adesso(),
+    ),
+  );
+
+  /** Cosa si sta aggiungendo al calendario; `null` = finestra chiusa. */
+  protected readonly calendario = signal<readonly LiveSession[] | null>(null);
+
+  /** Chi può entrare in almeno una lezione è un abbonato, o lo staff. */
+  protected readonly puoPrenotare = computed(() =>
+    (this.sessions() ?? []).some((s) => !s.locked),
+  );
 }

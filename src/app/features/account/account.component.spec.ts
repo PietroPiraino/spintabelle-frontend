@@ -145,6 +145,7 @@ describe('AccountComponent (shell)', () => {
     await ctx.stabilizza();
     rispondi(ctx.http, 'my-vouchers', []);
     rispondi(ctx.http, 'my-orders', []);
+    rispondi(ctx.http, '/live', []); // la riga «Prossima lezione» della Panoramica
     await ctx.stabilizza();
     expect(ctx.testo()).toContain('Buoni e ordini');
     ctx.http.verify();

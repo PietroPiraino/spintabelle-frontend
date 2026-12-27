@@ -3,39 +3,66 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subject, catchError, debounceTime, of } from 'rxjs';
 import {
   LESSON_CATEGORY_LABELS,
   Lesson,
   LessonCategory,
-  LessonStakes,
   LessonsSommario,
 } from '../../core/models/api.models';
 import { AuthService } from '../../core/services/auth.service';
 import { LessonsService } from '../../core/services/lessons.service';
 import { SeoService } from '../../core/services/seo.service';
+import { copiaTesto } from '../../core/utils/copia-testo';
+import { durataVideo, minutaggio } from '../../core/utils/durata';
 import { apiErrorMessage } from '../../core/utils/http-error';
+import { ProssimaLiveComponent } from '../../shared/live/prossima-live/prossima-live.component';
 import { HeroCardsComponent } from '../../shared/ui/hero-cards/hero-cards.component';
 import { CondizioniAccettaComponent } from '../../shared/ui/condizioni/condizioni-accetta.component';
 import { DivietoCopiaComponent } from '../../shared/ui/condizioni/divieto-copia.component';
 import { ModalComponent } from '../../shared/ui/modal/modal.component';
 import { frecceRadiogroup } from '../../shared/a11y/radiogroup';
 import { IconComponent } from '../../shared/ui/icon/icon.component';
+import { ToastService } from '../../shared/ui/toast/toast.service';
 import {
   BunnyPlayerComponent,
   type BunnyProgress,
 } from '../../shared/ui/bunny-player/bunny-player.component';
+import {
+  type FiltriLezioni,
+  type StakesFilter,
+  conMinuto,
+  idLezione,
+  leggiFiltri,
+  scriviFiltri,
+  stessiFiltri,
+} from './lezioni-indirizzo';
+import { LezioniMemoria } from './lezioni-memoria';
 
-/** Sezione stakes: tutte, solo Low o solo High. */
-type StakesFilter = 'all' | LessonStakes;
+/** La lezione chiesta con un link (`?lezione=<id>`): sta da sola in cima. */
+type LezioneAperta =
+  | { stato: 'carico'; id: string }
+  | { stato: 'pronta'; id: string; lezione: Lesson }
+  | { stato: 'assente'; id: string }
+  | { stato: 'errore'; id: string; messaggio: string };
+
+/** Quanto di una lezione si è già visto. */
+interface Avanzamento {
+  secondi?: number;
+  percentuale?: number;
+}
 
 /** Un filtro acceso, mostrato come chip removibile sopra i risultati. */
 interface ChipFiltro {
@@ -73,6 +100,18 @@ const SOGLIA_CERCA_TAG = 20;
 /** Finestra del badge «Nuova», in giorni, misurata su `createdAt`. */
 const GIORNI_NUOVA = 14;
 
+/** Da qui in su una lezione si considera vista: restano i saluti. */
+const VISTA_DA_PERCENTO = 90;
+
+/** Sotto il minuto non c'è niente da riprendere. */
+const RIPRENDI_DA_SECONDI = 60;
+
+/** Chi ha già aperto tante lezioni non ha bisogno di «Comincia da qui». */
+const PARTENZA_FINO_A = 15;
+
+/** Quante lezioni gratuite si vedono prima di «Mostra tutte». */
+const GRATUITE_IN_VISTA = 4;
+
 @Component({
   selector: 'app-lessons',
   imports: [
@@ -84,6 +123,7 @@ const GIORNI_NUOVA = 14;
     ModalComponent,
     CondizioniAccettaComponent,
     DivietoCopiaComponent,
+    ProssimaLiveComponent,
     // ⚠️ Serve per il `<ng-template #media>`: il blocco poster/player/bloccata
     // è scritto UNA volta e consumato sia dalla card in evidenza sia da quelle
     // in griglia. È il punto di montaggio dell'iframe Bunny, cioè ciò su cui
@@ -100,6 +140,11 @@ export class LessonsComponent {
   protected readonly auth = inject(AuthService);
   private readonly seo = inject(SeoService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly injector = inject(Injector);
+  private readonly toast = inject(ToastService);
+  private readonly memoria = inject(LezioniMemoria);
 
   /** Il catalogo è già stato caricato per questo utente (guardia dell'effect). */
   private loadedForUserId: string | null = null;
@@ -209,8 +254,10 @@ export class LessonsComponent {
   } | null>(null);
   /** Scarta il link di una lezione se nel frattempo se n'è chiesta un'altra. */
   private playSeq = 0;
-  /** Lezioni che l'utente ha già aperto: alimenta il badge "già visto". */
-  protected readonly viste = signal<ReadonlySet<string>>(new Set());
+  /** Lezioni già aperte, col punto raggiunto se il player l'ha detto. */
+  protected readonly viste = signal<ReadonlyMap<string, Avanzamento>>(
+    new Map(),
+  );
   /** Ultimo avanzamento inviato per lezione (throttling): non è stato di UI. */
   private readonly progressSent = new Map<
     string,
@@ -248,7 +295,52 @@ export class LessonsComponent {
   protected readonly inEvidenza = computed<Lesson | null>(() => {
     const l = this.lessons();
     if (!l || l.length <= 1 || this.hasFilters()) return null;
+    // Una card grande c'è già: la lezione del link, o le gratuite di chi non è
+    // abbonato (per cui «l'ultima» sarebbe quasi sempre una card col lucchetto).
+    if (this.aperta() || this.gratuite().length) return null;
     return l[0];
+  });
+
+  // ── La lezione del link ───────────────────────────────────────────────────
+
+  protected readonly aperta = signal<LezioneAperta | null>(null);
+  private readonly cardAperta = viewChild<ElementRef<HTMLElement>>('cardAperta');
+  /** Scarta la risposta di un link superato da quello dopo. */
+  private apertaSeq = 0;
+
+  protected readonly lezioneAperta = computed(() => {
+    const a = this.aperta();
+    return a?.stato === 'pronta' ? a.lezione : null;
+  });
+
+  // ── «Comincia da qui» e lezioni gratuite ──────────────────────────────────
+
+  protected readonly partenza = signal<Lesson[]>([]);
+
+  /** Il percorso si mostra a chi è all'inizio, finché non l'ha finito. */
+  protected readonly mostraPartenza = computed(
+    () =>
+      this.partenza().length > 0 &&
+      !this.hasFilters() &&
+      this.viste().size < PARTENZA_FINO_A &&
+      this.partenza().some((l) => !this.viste().has(l.id)),
+  );
+
+  /** La prima del percorso ancora da aprire, fra quelle che si possono aprire. */
+  protected readonly prossimaDaVedere = computed(
+    () =>
+      this.partenza().find((l) => !l.locked && !this.viste().has(l.id))?.id ??
+      null,
+  );
+
+  /** Le lezioni aperte a tutti gli iscritti: si caricano solo a chi non paga. */
+  protected readonly gratuite = signal<Lesson[]>([]);
+  protected readonly gratuiteTutte = signal(false);
+  protected readonly gratuiteInVista = computed(() => {
+    if (this.hasFilters()) return [];
+    const aperta = this.lezioneAperta()?.id;
+    const l = this.gratuite().filter((x) => x.id !== aperta);
+    return this.gratuiteTutte() ? l : l.slice(0, GRATUITE_IN_VISTA);
   });
 
   /**
@@ -262,7 +354,16 @@ export class LessonsComponent {
   protected readonly inGriglia = computed<Lesson[] | null>(() => {
     const l = this.lessons();
     if (!l) return null;
-    return this.inEvidenza() ? l.slice(1) : l;
+    // ⚠️ Una lezione mostrata sopra non si ripete qui: due card della stessa
+    // lezione vorrebbero dire due player accesi con un clic solo.
+    const sopra = new Set(
+      [
+        this.inEvidenza()?.id,
+        this.lezioneAperta()?.id,
+        ...this.gratuiteInVista().map((x) => x.id),
+      ].filter((id) => id !== undefined),
+    );
+    return sopra.size ? l.filter((x) => !sopra.has(x.id)) : l;
   });
 
   // ── Fila dei tag: adattiva al numero di tag ───────────────────────────────
@@ -381,15 +482,41 @@ export class LessonsComponent {
         acceptedAnswer: { '@type': 'Answer', text: f.a },
       })),
     });
-    this.destroyRef.onDestroy(() => this.seo.removeJsonLd('ld-lezioni-faq'));
+    this.destroyRef.onDestroy(() => {
+      this.seo.removeJsonLd('ld-lezioni-faq');
+      this.ricordaElenco();
+    });
+
+    // I filtri dell'indirizzo, prima che parta il primo caricamento.
+    this.applicaFiltri(leggiFiltri(this.route.snapshot.queryParamMap));
+    // Dal ramo pubblico si va ad accedere: al ritorno si riapre questo stesso
+    // indirizzo, lezione compresa. Solo nel browser: al build non c'è.
+    afterNextRender(() => {
+      const query = window.location.search;
+      if (query) this.ritorno.set(`/lezioni${query}`);
+    });
 
     this.search$
       .pipe(debounceTime(300), takeUntilDestroyed())
       .subscribe((term) => {
         if (term === this.searchTerm()) return;
         this.searchTerm.set(term);
-        this.reload();
+        this.filtriCambiati();
       });
+
+    // Quando l'indirizzo cambia da fuori: un link a un'altra lezione, il tasto
+    // Indietro, «Lezioni» nel menu mentre si è già qui con dei filtri accesi.
+    // ⚠️ Quello che scrive la pagina stessa torna indietro uguale, e non fa niente.
+    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((p) => {
+      if (!this.loadedForUserId) return;
+      const nuovi = leggiFiltri(p);
+      if (!stessiFiltri(nuovi, this.filtri())) {
+        this.applicaFiltri(nuovi);
+        this.caricaTag();
+        this.reload();
+      }
+      this.apri(idLezione(p));
+    });
     // ⚠️ Il catalogo parte da un effect su `auth.user()`, non da una chiamata
     // secca: da quando la rotta non ha più `authGuard`, il componente monta
     // anche per un anonimo e in prerender. Una `load()` incondizionata qui
@@ -407,14 +534,34 @@ export class LessonsComponent {
       if (this.loadedForUserId === user.id) return;
       this.loadedForUserId = user.id;
       untracked(() => {
-        this.load();
+        if (!this.riprendiElenco(user.id)) this.load();
+        this.apri(idLezione(this.route.snapshot.queryParamMap));
         // Una sola richiesta per sessione: quali lezioni ho già aperto.
         // Best-effort, il badge è un di più — se fallisce la lista funziona
         // identica. Sta qui dentro perché anch'essa richiede il JWT.
         this.lessonsApi.myViews().subscribe({
-          next: (rows) => this.viste.set(new Set(rows.map((r) => r.lessonId))),
+          next: (rows) =>
+            this.viste.set(
+              new Map(
+                rows.map((r) => [
+                  r.lessonId,
+                  { secondi: r.secondiVisti, percentuale: r.percentualeMax },
+                ]),
+              ),
+            ),
           error: () => undefined,
         });
+        this.lessonsApi.partenza().subscribe({
+          next: (l) => this.partenza.set(l),
+          error: () => undefined,
+        });
+        // A chi non è abbonato si mostra per prima cosa ciò che può guardare.
+        this.gratuite.set([]);
+        if (user.role === 'USER')
+          this.lessonsApi.getLessons({ visibility: 'USER' }).subscribe({
+            next: (r) => this.gratuite.set(r.items.filter((l) => !l.locked)),
+            error: () => undefined,
+          });
         this.caricaTag();
         // Conteggi per categoria. ⚠️ Best-effort come le altre due chiamate qui
         // dentro: contro un backend vecchio `/lessons/sommario` cade su
@@ -426,6 +573,159 @@ export class LessonsComponent {
         });
       });
     });
+  }
+
+  // ── L'indirizzo ───────────────────────────────────────────────────────────
+
+  /** Dove tornare dopo l'accesso. */
+  protected readonly ritorno = signal('/lezioni');
+
+  private filtri(): FiltriLezioni {
+    return {
+      q: this.searchTerm().trim(),
+      categoria: this.categoria(),
+      stakes: this.stakesFilter(),
+      tags: this.selectedTags(),
+    };
+  }
+
+  private applicaFiltri(f: FiltriLezioni): void {
+    this.searchTerm.set(f.q);
+    // soppianta un'emissione del debounce rimasta in volo
+    this.search$.next(f.q);
+    this.categoria.set(f.categoria);
+    this.stakesFilter.set(f.stakes);
+    this.selectedTags.set(f.tags);
+  }
+
+  /**
+   * I filtri sono cambiati da qui: li si scrive nell'indirizzo e si ricarica.
+   * ⚠️ `replaceUrl`: la cronologia non si riempie di una voce per filtro.
+   * ⚠️ Chi filtra ha finito con la lezione del link, tranne se la sta guardando.
+   */
+  private filtriCambiati(): void {
+    const inVisione =
+      !!this.video() && this.video()?.id === this.lezioneAperta()?.id;
+    if (!inVisione) this.apri(null);
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: {
+        ...scriviFiltri(this.filtri()),
+        ...(inVisione ? {} : { lezione: null }),
+      },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+    this.reload();
+  }
+
+  /** Mostra in cima la lezione del link; `null` la toglie. */
+  private apri(id: string | null): void {
+    if (id === (this.aperta()?.id ?? null)) return;
+    const seq = ++this.apertaSeq;
+    if (!id) {
+      this.aperta.set(null);
+      return;
+    }
+    // Se è già in elenco non serve chiederla.
+    const nota =
+      this.lessons()?.find((l) => l.id === id) ??
+      this.partenza().find((l) => l.id === id);
+    if (nota) {
+      this.aperta.set({ stato: 'pronta', id, lezione: nota });
+      this.portaInVista();
+      return;
+    }
+    this.caricaAperta(id, seq);
+  }
+
+  protected riprovaAperta(id: string): void {
+    this.caricaAperta(id, ++this.apertaSeq);
+  }
+
+  private caricaAperta(id: string, seq: number): void {
+    this.aperta.set({ stato: 'carico', id });
+    this.portaInVista();
+    this.lessonsApi.lezione(id).subscribe({
+      next: (lezione) => {
+        if (seq === this.apertaSeq)
+          this.aperta.set({ stato: 'pronta', id, lezione });
+      },
+      error: (err: unknown) => {
+        if (seq !== this.apertaSeq) return;
+        this.aperta.set(
+          (err as { status?: number })?.status === 404
+            ? { stato: 'assente', id }
+            : {
+                stato: 'errore',
+                id,
+                messaggio: apiErrorMessage(
+                  err,
+                  'La lezione non si è caricata.',
+                ),
+              },
+        );
+      },
+    });
+  }
+
+  /** Aperta da più in basso («Comincia da qui»), la card nasce fuori schermo. */
+  private portaInVista(): void {
+    afterNextRender(
+      () => {
+        const el = this.cardAperta()?.nativeElement;
+        if (!el) return;
+        if (el.getBoundingClientRect().top < 0)
+          el.scrollIntoView({ block: 'start' });
+        el.focus({ preventScroll: true });
+      },
+      { injector: this.injector },
+    );
+  }
+
+  protected chiudiAperta(): void {
+    this.apri(null);
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { lezione: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
+
+  /** Il link di UNA lezione, senza i filtri di chi lo copia. */
+  protected copiaLink(l: Lesson): void {
+    void copiaTesto(
+      `${window.location.origin}/lezioni/?lezione=${l.id}`,
+    ).then((ok) =>
+      ok
+        ? this.toast.success('Link della lezione copiato.')
+        : this.toast.error('Il link non si è copiato. Riprova.'),
+    );
+  }
+
+  private ricordaElenco(): void {
+    const lezioni = this.lessons();
+    const utente = this.loadedForUserId;
+    if (!utente || !lezioni?.length || this.error()) return;
+    this.memoria.salva({
+      utente,
+      filtri: this.filtri(),
+      lezioni,
+      pagina: this.page,
+      total: this.total(),
+      hasMore: this.hasMore(),
+    });
+  }
+
+  private riprendiElenco(utente: string): boolean {
+    const e = this.memoria.riprendi(utente, this.filtri());
+    if (!e) return false;
+    this.lessons.set(e.lezioni);
+    this.page = e.pagina;
+    this.total.set(e.total);
+    this.hasMore.set(e.hasMore);
+    return true;
   }
 
   /**
@@ -503,13 +803,13 @@ export class LessonsComponent {
     this.selectedTags.update((tags) =>
       tags.includes(tag) ? tags.filter((t) => t !== tag) : [...tags, tag],
     );
-    this.reload();
+    this.filtriCambiati();
   }
 
   protected setStakes(filter: StakesFilter): void {
     if (this.stakesFilter() === filter) return;
     this.stakesFilter.set(filter);
-    this.reload();
+    this.filtriCambiati();
   }
 
   /**
@@ -569,7 +869,7 @@ export class LessonsComponent {
     this.selectedTags.set([]);
     this.filtroTag.set('');
     this.caricaTag();
-    this.reload();
+    this.filtriCambiati();
   }
 
   /** I tag della categoria corrente. Best-effort: un errore lascia la fila vuota. */
@@ -590,7 +890,7 @@ export class LessonsComponent {
     this.selectedTags.set([]);
     this.stakesFilter.set('all');
     this.caricaTag();
-    this.reload();
+    this.filtriCambiati();
   }
 
   /** Spegne UN filtro dal suo chip. */
@@ -611,7 +911,7 @@ export class LessonsComponent {
     // soppiantare il debounce lascerebbe "risorgere" il termine 300ms dopo.
     this.searchTerm.set('');
     this.search$.next('');
-    this.reload();
+    this.filtriCambiati();
   }
 
   protected onFiltroTag(event: Event): void {
@@ -660,7 +960,9 @@ export class LessonsComponent {
    * «Carica altre lezioni».
    */
   protected ritardoRise(i: number): number {
-    return (((i + (this.inEvidenza() ? 1 : 0)) % PAGE_SIZE) * 60);
+    const sopra =
+      (this.lessons()?.length ?? 0) - (this.inGriglia()?.length ?? 0);
+    return ((i + sopra) % PAGE_SIZE) * 60;
   }
 
   /**
@@ -677,12 +979,12 @@ export class LessonsComponent {
    * bottone resta premibile (`aria-disabled` e non `disabled`, o il fuoco
    * cadrebbe sul body) e due richieste non servono a nessuno.
    */
-  protected play(id: string): void {
+  protected play(id: string, daSecondi?: number): void {
     if (this.aprendo() === id) return;
     // Prima le condizioni d'uso, poi il video. ⚠️ Il player si monta comunque da
     // un clic: quello su «Accetta e guarda».
     if (this.auth.condizioniDaAccettare()) {
-      this.daAccettare.set(id);
+      this.daAccettare.set({ id, daSecondi });
       return;
     }
     const seq = ++this.playSeq;
@@ -690,10 +992,15 @@ export class LessonsComponent {
     this.erroreVideo.set(null);
     this.lessonsApi.play(id).subscribe({
       next: ({ bunnyEmbedUrl }) => {
-        this.viste.update((set) => new Set(set).add(id));
+        this.viste.update((v) =>
+          v.has(id) ? v : new Map(v).set(id, { secondi: 0, percentuale: 0 }),
+        );
         if (seq !== this.playSeq) return;
         this.aprendo.set(null);
-        this.video.set({ id, url: bunnyEmbedUrl });
+        this.video.set({
+          id,
+          url: daSecondi ? conMinuto(bunnyEmbedUrl, daSecondi) : bunnyEmbedUrl,
+        });
       },
       error: (err: unknown) => {
         if (seq !== this.playSeq) return;
@@ -707,18 +1014,41 @@ export class LessonsComponent {
   }
 
   /** Lezione che aspetta l'accettazione delle condizioni d'uso; null = nessuna. */
-  protected readonly daAccettare = signal<string | null>(null);
+  protected readonly daAccettare = signal<{
+    id: string;
+    daSecondi?: number;
+  } | null>(null);
 
   protected dopoCondizioni(): void {
-    const id = this.daAccettare();
+    const attesa = this.daAccettare();
     this.daAccettare.set(null);
-    if (id) this.play(id);
+    if (attesa) this.play(attesa.id, attesa.daSecondi);
   }
 
-  /** true se l'utente ha già aperto questa lezione (badge "già visto"). */
-  protected isViewed(id: string): boolean {
-    return this.viste().has(id);
+  /**
+   * Cosa dire di una lezione già aperta, o `null`.
+   * ⚠️ «circa»: il punto è una stima, l'ultimo tratto prima di chiudere la
+   * pagina può non arrivare al server (nota A12 del registro trattamenti).
+   */
+  protected giaVista(l: Lesson): string | null {
+    const a = this.viste().get(l.id);
+    if (!a || l.locked) return null;
+    const p = a.percentuale;
+    if (p === undefined || p >= VISTA_DA_PERCENTO) return '✓ Vista';
+    // Aperta un attimo fa: non si è ancora visto niente.
+    return p < 1 ? null : `Vista per circa il ${Math.round(p)}%`;
   }
+
+  /** Il punto da cui riprendere, in secondi; `null` = non c'è o è finita. */
+  protected ripresa(l: Lesson): number | null {
+    const a = this.viste().get(l.id);
+    if (!a?.secondi || a.secondi < RIPRENDI_DA_SECONDI) return null;
+    return (a.percentuale ?? 0) < VISTA_DA_PERCENTO ? a.secondi : null;
+  }
+
+  protected readonly ultimaLezione = "L'ultima lezione";
+  protected readonly durata = durataVideo;
+  protected readonly minutaggio = minutaggio;
 
   /**
    * Avanzamento riportato dal player. Arriva ~4 volte al secondo: si invia al
@@ -740,9 +1070,22 @@ export class LessonsComponent {
       return;
     }
     this.progressSent.set(lessonId, { seconds: maxSeconds, at: now });
+    this.annotaAvanzamento(lessonId, maxSeconds, p.duration);
     this.lessonsApi
       .trackProgress(lessonId, maxSeconds, p.duration)
       .subscribe({ error: () => undefined });
+  }
+
+  /** Il punto raggiunto adesso, perché la card lo dica senza ricaricare. */
+  private annotaAvanzamento(id: string, secondi: number, durata: number): void {
+    const prima = this.viste().get(id);
+    if (!(durata > 0) || (prima?.secondi ?? 0) >= secondi) return;
+    this.viste.update((v) =>
+      new Map(v).set(id, {
+        secondi,
+        percentuale: Math.min(100, (secondi / durata) * 100),
+      }),
+    );
   }
 
   /** Nasconde la copertina se non carica (video senza thumbnail) → resta il gradiente. */

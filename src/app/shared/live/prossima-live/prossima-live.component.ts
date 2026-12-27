@@ -1,4 +1,9 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  inject,
+  input,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ProssimaLiveService } from './prossima-live';
 
@@ -21,6 +26,8 @@ import { ProssimaLiveService } from './prossima-live';
           <span class="pl__azione">{{ v.azione }}</span>
         }
       </a>
+    } @else if (vuoto() && live.pronta()) {
+      <p class="pl-vuoto">{{ vuoto() }}</p>
     }
   `,
   styleUrl: './prossima-live.component.scss',
@@ -28,6 +35,9 @@ import { ProssimaLiveService } from './prossima-live';
 })
 export class ProssimaLiveComponent {
   protected readonly live = inject(ProssimaLiveService);
+
+  /** Cosa scrivere quando non c'è nessuna lezione; senza, non si scrive niente. */
+  readonly vuoto = input<string | null>(null);
 
   constructor() {
     this.live.aggiorna();

@@ -116,6 +116,28 @@
         Due appuntamenti a settimana, uno di teoria e uno di review, aperti a tutti
         gli abbonati.
       </p>
+      @if (puoPrenotare()) {
+        <p class="live__intro">
+          <strong>Vuoi che guardiamo le tue partite?</strong> Prenota una review nel
+          canale
+          <a [href]="discordPrenotazioni" target="_blank" rel="noopener">prenotazioni-review</a>
+          del nostro Discord. Se non lo vedi ti manca il ruolo Squalo: scrivici lì il
+          nickname che usi sul sito e te lo diamo.
+        </p>
+      }
+      @if (daCalendario().length > 1) {
+        <div>
+          <button
+            type="button"
+            class="btn btn--ghost"
+            aria-haspopup="dialog"
+            (click)="calendario.set(daCalendario())"
+          >
+            <app-icon name="calendar-days" [size]="18" />
+            Metti tutte le lezioni in calendario
+          </button>
+        </div>
+      }
     </div>
 
     @if (error()) {
@@ -224,10 +246,16 @@
               >
             }
 
-            @if (p.recordingState === 'DONE' && p.recordedLessonId) {
-              <a routerLink="/lezioni" class="btn btn--ghost btn--sm">
-                Rivedi la registrazione
-              </a>
+            @if (daCalendario().includes(p)) {
+              <button
+                type="button"
+                class="btn btn--ghost btn--sm live-card__calendario"
+                aria-haspopup="dialog"
+                (click)="calendario.set([p])"
+              >
+                <app-icon name="calendar-days" [size]="16" />
+                Aggiungi al calendario
+              </button>
             }
           </div>
         </article>
@@ -244,6 +272,9 @@
               </span>
               <span class="live-riga__testo">
                 <span class="live-riga__titolo">{{ s.title }}</span>
+                @if (s.description) {
+                  <span class="live-riga__desc">{{ s.description }}</span>
+                }
                 <span class="live-riga__meta">
                   @if (s.durationMin) {
                     {{ s.durationMin }} min
@@ -279,11 +310,60 @@
                 } @else {
                   <span class="live-riga__conto">{{ quandoManca(s) }}</span>
                 }
+                @if (daCalendario().includes(s)) {
+                  <button
+                    type="button"
+                    class="live-riga__cal"
+                    title="Aggiungi al calendario"
+                    aria-haspopup="dialog"
+                    [attr.aria-label]="'Aggiungi al calendario ' + s.title"
+                    (click)="calendario.set([s])"
+                  >
+                    <app-icon name="calendar-days" [size]="18" />
+                  </button>
+                }
               </span>
             </li>
           }
         </ul>
       }
+    }
+
+    @if (ultime().length) {
+      <h2 class="live__prossime">Ultime lezioni</h2>
+      <p class="live__intro">Le registrazioni delle live che hai perso o vuoi rivedere.</p>
+      <ul class="live__list" role="list">
+        @for (s of ultime(); track s.id) {
+          <li class="live-riga live-riga--passata">
+            <span class="live-riga__quando">
+              <span class="live-riga__data">{{ s.startsAt | date: 'EEE d MMM' }}</span>
+            </span>
+            <span class="live-riga__testo">
+              <span class="live-riga__titolo">{{ s.title }}</span>
+              @if (s.description) {
+                <span class="live-riga__desc">{{ s.description }}</span>
+              }
+            </span>
+            <span class="live-riga__azione">
+              @if (s.recordingState === 'DONE' && s.recordedLessonId) {
+                <a
+                  routerLink="/lezioni"
+                  [queryParams]="{ lezione: s.recordedLessonId }"
+                  class="btn btn--ghost btn--sm"
+                  [attr.aria-label]="'Guarda la registrazione di ' + s.title"
+                  >Guarda la registrazione</a
+                >
+              } @else {
+                <span class="live-riga__conto">registrazione in arrivo</span>
+              }
+            </span>
+          </li>
+        }
+      </ul>
+    }
+
+    @if (calendario(); as scelte) {
+      <app-calendario-live [sessioni]="scelte" (chiuso)="calendario.set(null)" />
     }
   </div>
 </section>
