@@ -15,6 +15,11 @@
   // Il posto della riga «Prossima lezione» (due righe di testo più il margine):
   // c'è sempre, così sugli schermi bassi non finisce sopra il testo.
   padding-bottom: max(6.2rem, 9vw);
+
+  // Sotto questa larghezza le carte stanno sopra il titolo: questo è il loro posto.
+  @media (max-width: 899px) {
+    padding-top: 5.6rem;
+  }
 }
 
 .hero__live {
@@ -41,8 +46,7 @@
   gap: 1.4rem;
   align-items: flex-start;
 
-  // Alone di protezione: il testo resta leggibile anche se una carta 3D
-  // gli passa dietro
+  // Alone di protezione: smorza i semi della polvere dietro al testo
   &::before {
     content: '';
     position: absolute;

@@ -15,18 +15,23 @@ import {
   createSuitPoints,
   drawSnowAtlas,
 } from '../../../shared/three/suit-points';
+import { creaMano } from './carte-scena';
+import { disponi, visibilitaPolvere, type Rettangolo } from './disposizione';
 
 type ThreeModule = typeof import('three');
 
-// Dimensioni carta (unità scena) e raggio degli angoli
-const CARD_W = 2.3;
-const CARD_H = 3.22;
-const CARD_R = 0.16;
+/** Camera: distanza e mezza apertura verticale. Le carte stanno sul piano z = 0. */
+const CAMERA_Z = 14;
+const CAMERA_FOV = 38;
+const MEZZA_APERTURA = Math.tan((CAMERA_FOV * Math.PI) / 360);
 
 /**
- * Hero 3D: la mano del "fish" (7♣ 4♣, come nel logo) fluttua sul tavolo.
- * Three.js è importato dinamicamente (chunk lazy) solo se il contesto lo
- * consente; sotto il canvas c'è sempre un fallback CSS.
+ * Hero 3D: la mano del "fish" (sette e quattro di fiori, come nel logo) davanti
+ * a quelle coperte dei due avversari. Three.js è importato dinamicamente (chunk lazy) solo se
+ * il contesto lo consente; sotto il canvas c'è sempre un fallback CSS.
+ *
+ * ⚠️ Le carte non passano MAI dietro al testo: il posto lo calcola `disponi()`
+ * dalla posizione vera della colonna, a ogni cambio di misura.
  */
 @Component({
   selector: 'app-hero-3d',
@@ -49,9 +54,9 @@ export class Hero3dComponent implements OnDestroy {
 
   constructor() {
     afterNextRender(() => {
-      const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (reducedMotion || !this.hasWebGL()) return; // resta il fallback CSS
-      void this.initScene();
+      if (!this.hasWebGL()) return; // resta il fallback CSS
+      // chi ha chiesto meno movimento vede le stesse carte, ferme
+      void this.initScene(matchMedia('(prefers-reduced-motion: reduce)').matches);
     });
   }
 
@@ -73,102 +78,25 @@ export class Hero3dComponent implements OnDestroy {
     }
   }
 
-  /**
-   * Faccia di una carta su canvas (texture nitida senza asset).
-   * L'intero canvas viene riempito: gli angoli arrotondati sono dati dalla
-   * geometria, non dalla texture (niente più spigoli neri).
-   */
-  private drawCardFace(rank: string, suit: string, color: string): HTMLCanvasElement {
-    const w = 256;
-    const h = 358;
-    const canvas = document.createElement('canvas');
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext('2d')!;
-
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = 'rgba(22, 34, 63, 0.3)';
-    ctx.lineWidth = 6;
-    ctx.beginPath();
-    ctx.roundRect(5, 5, w - 10, h - 10, 18);
-    ctx.stroke();
-
-    ctx.fillStyle = color;
-    ctx.textAlign = 'center';
-
-    // angoli (alto-sx e basso-dx ruotato)
-    ctx.font = '700 56px "Bricolage Grotesque", sans-serif';
-    ctx.fillText(rank, 40, 64);
-    ctx.font = '44px serif';
-    ctx.fillText(suit, 40, 110);
-    ctx.save();
-    ctx.translate(w - 40, h - 64 + 14);
-    ctx.rotate(Math.PI);
-    ctx.font = '700 56px "Bricolage Grotesque", sans-serif';
-    ctx.fillText(rank, 0, 0);
-    ctx.font = '44px serif';
-    ctx.fillText(suit, 0, 46);
-    ctx.restore();
-
-    // seme centrale
-    ctx.font = '150px serif';
-    ctx.fillText(suit, w / 2, h / 2 + 52);
-
-    return canvas;
-  }
-
-  /**
-   * Dorso carta chiaro: sul tema ghiaccio il testo navy resta leggibile
-   * anche quando una carta passa dietro ai titoli della hero.
-   */
-  private drawCardBack(): HTMLCanvasElement {
-    const w = 256;
-    const h = 358;
-    const canvas = document.createElement('canvas');
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext('2d')!;
-
-    ctx.fillStyle = '#f4f1e9';
-    ctx.fillRect(0, 0, w, h);
-
-    // trama a losanghe soft (ciano/arancio alternati)
-    ctx.lineWidth = 2;
-    let stripe = 0;
-    for (let x = -h; x < w + h; x += 26) {
-      ctx.strokeStyle =
-        stripe++ % 2 === 0
-          ? 'rgba(0, 212, 212, 0.22)'
-          : 'rgba(255, 106, 31, 0.2)';
-      ctx.beginPath();
-      ctx.moveTo(x, 20);
-      ctx.lineTo(x + h, h - 20);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(x + h, 20);
-      ctx.lineTo(x, h - 20);
-      ctx.stroke();
+  /** Il pesce sul dorso. Se non arriva, al suo posto c'è un fiori. */
+  private async caricaPesce(): Promise<HTMLImageElement | null> {
+    const img = new Image();
+    img.src = '/home/pesce-carta.webp';
+    try {
+      await img.decode();
+      return img;
+    } catch {
+      return null;
     }
-
-    // fiore centrale in filigrana
-    ctx.fillStyle = 'rgba(22, 34, 63, 0.14)';
-    ctx.font = '120px serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('♣', w / 2, h / 2 + 42);
-
-    // cornice neon arancio
-    ctx.strokeStyle = '#ff6a1f';
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.roundRect(14, 14, w - 28, h - 28, 14);
-    ctx.stroke();
-
-    return canvas;
   }
 
-  private async initScene(): Promise<void> {
-    const THREE: ThreeModule = await import('three');
+  private async initScene(fermo: boolean): Promise<void> {
+    // il font degli indici va caricato PRIMA: il canvas non aspetta nessuno
+    const [THREE, pesce] = await Promise.all([
+      import('three') as Promise<ThreeModule>,
+      this.caricaPesce(),
+      document.fonts.load('800 40px "Bricolage Grotesque"', '74').catch(() => []),
+    ]);
     if (this.disposed) return;
 
     const canvas = this.canvasRef().nativeElement;
@@ -180,107 +108,38 @@ export class Hero3dComponent implements OnDestroy {
       antialias: true,
       powerPreference: 'low-power',
     });
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    // Sotto 1,5 i bordi inclinati delle carte escono seghettati.
+    renderer.setPixelRatio(Math.min(Math.max(devicePixelRatio, 1.5), 2));
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
-    camera.position.set(0, 0, 14);
+    const camera = new THREE.PerspectiveCamera(CAMERA_FOV, 1, 0.1, 100);
+    camera.position.set(0, 0, CAMERA_Z);
 
-    // Luci per fondo chiaro: ambiente alto, tocco neon arancio
-    scene.add(new THREE.AmbientLight(0xffffff, 1.15));
-    const key = new THREE.DirectionalLight(0xffffff, 1.1);
-    key.position.set(5, 8, 7);
-    scene.add(key);
-    const neon = new THREE.PointLight(0xff6a1f, 22, 40);
-    neon.position.set(-6, -4, 6);
-    scene.add(neon);
+    const res = new SceneResources();
+    this.cleanupFns.push(() => res.disposeAll());
 
-    // ---- geometria carta: rounded rect estruso (angoli arrotondati veri) ----
-    const roundedRect = (w: number, h: number, r: number) => {
-      const shape = new THREE.Shape();
-      const x = -w / 2;
-      const y = -h / 2;
-      shape.moveTo(x + r, y);
-      shape.lineTo(x + w - r, y);
-      shape.absarc(x + w - r, y + r, r, -Math.PI / 2, 0, false);
-      shape.lineTo(x + w, y + h - r);
-      shape.absarc(x + w - r, y + h - r, r, 0, Math.PI / 2, false);
-      shape.lineTo(x + r, y + h);
-      shape.absarc(x + r, y + h - r, r, Math.PI / 2, Math.PI, false);
-      shape.lineTo(x, y + r);
-      shape.absarc(x + r, y + r, r, Math.PI, Math.PI * 1.5, false);
-      return shape;
-    };
-
-    const cardShape = roundedRect(CARD_W, CARD_H, CARD_R);
-
-    const geometries: import('three').BufferGeometry[] = [];
-    const materials: import('three').Material[] = [];
-    const textures: import('three').Texture[] = [];
-
-    /** Mappa la texture sulle coordinate della shape (UV = posizione xy). */
-    const fitTexture = (tex: import('three').CanvasTexture) => {
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.repeat.set(1 / CARD_W, 1 / CARD_H);
-      tex.offset.set(0.5, 0.5);
-      textures.push(tex);
-      return tex;
-    };
-
-    const backTexture = fitTexture(new THREE.CanvasTexture(this.drawCardBack()));
-
-    const makeCard = (face?: { rank: string; suit: string; color: string }) => {
-      // ExtrudeGeometry: gruppo 0 = facce (fronte/retro), gruppo 1 = bordo
-      const geometry = new THREE.ExtrudeGeometry(cardShape, {
-        depth: 0.04,
-        bevelEnabled: false,
-      });
-      geometry.translate(0, 0, -0.02);
-      geometries.push(geometry);
-
-      const capTexture = face
-        ? fitTexture(new THREE.CanvasTexture(this.drawCardFace(face.rank, face.suit, face.color)))
-        : backTexture;
-      const caps = new THREE.MeshStandardMaterial({ map: capTexture, roughness: 0.5 });
-      const edge = new THREE.MeshStandardMaterial({ color: 0xf2efe6 });
-      materials.push(caps, edge);
-
-      return new THREE.Mesh(geometry, [caps, edge]);
-    };
-
-    // La mano del fish: 7♣ 4♣ in primo piano (come nel logo), contorno di dorsi
-    const navy = '#1b2a4a';
-    const cards = [
-      { mesh: makeCard({ rank: '7', suit: '♣', color: navy }), x: 3.5, y: -0.2, z: 1.5, rotZ: 0.18, speed: 0.55, phase: 0 },
-      { mesh: makeCard({ rank: '4', suit: '♣', color: navy }), x: 5.5, y: 0.6, z: 0.4, rotZ: -0.22, speed: 0.7, phase: 1.4 },
-      { mesh: makeCard(), x: 7.2, y: -1.6, z: -1.6, rotZ: 0.4, speed: 0.45, phase: 2.6 },
-      { mesh: makeCard(), x: 4.4, y: 3.3, z: -2.4, rotZ: -0.35, speed: 0.6, phase: 3.4 },
-      // tutte sul lato destro: la colonna di testo resta sempre libera
-      { mesh: makeCard(), x: 6.2, y: -3.4, z: -3.2, rotZ: 0.5, speed: 0.5, phase: 4.6 },
-    ];
-    for (const card of cards) {
-      card.mesh.position.set(card.x, card.y, card.z);
-      card.mesh.rotation.z = card.rotZ;
-      scene.add(card.mesh);
-    }
+    const mano = creaMano(
+      THREE,
+      res,
+      pesce,
+      Math.min(renderer.capabilities.getMaxAnisotropy(), 8),
+    );
+    scene.add(mano.gruppo);
 
     // ---- polvere di semi + scia dal cursore (stesso canvas, factory condivisa) ----
     // Un unico SuitPoints: indici [0..DUST) = pulviscolo in controluce dietro
     // le carte, indici [DUST..DUST+TRAIL) = pool della scia davanti alle carte.
     const finePointer = matchMedia('(pointer: fine)').matches;
-    const DUST = innerWidth < 600 ? 240 : 500;
+    const DUST = innerWidth < 600 ? 110 : 340;
     const TRAIL = 24;
     const TOTAL = DUST + TRAIL;
-
-    const res = new SceneResources();
-    this.cleanupFns.push(() => res.disposeAll());
 
     const sp = createSuitPoints(THREE, res, {
       count: TOTAL,
       seed: 0xb1f ^ 0x70e5,
       perspective: true,
       attenRef: 10,
-      sizeFactor: 6, // i semi devono leggersi come FORME, non come punti
+      sizeFactor: 6.6, // i semi devono leggersi come FORME, non come punti
       sizeMin: 2.4, // sprite più grossi: il seme si riconosce a colpo d'occhio
       sizeSpan: 3.4, // taglia 2.4..5.8 (default 1.7..4.3 era troppo minuto)
       redShare: 0.32,
@@ -299,15 +158,9 @@ export class Hero3dComponent implements OnDestroy {
     const atlanteSemi = uAtlas.value;
     let atlanteNeve: import('three').CanvasTexture | null = null;
     let nevica = false;
-    // Centro e mezza larghezza della polvere, e gli stessi due per la neve: a
-    // questa profondità l'inquadratura è centrata su x≈3.9 e larga ~6·aspect
-    // per lato (camera fov 38 @ z14 che guarda a x=3.2).
-    const DUST_CX = 3.5;
-    const DUST_SX = 6;
-    const NEVE_X = 3.9;
-    let neveSemiX = DUST_SX;
     const aggiornaNeve = () => {
       const natale = document.documentElement.dataset['theme'] === 'natale';
+      mano.tema(temaScuro());
       if (natale === nevica) return;
       nevica = natale;
       if (natale && !atlanteNeve) {
@@ -326,27 +179,22 @@ export class Hero3dComponent implements OnDestroy {
     const dustSwayAmp = new Float32Array(DUST);
     const dustRiseSpeed = new Float32Array(DUST);
     const dustAngAmp = new Float32Array(DUST);
-    // Volume dietro le carte, ma VICINO alla camera: a z più profondi la
-    // prospettiva li rimpiccioliva fino a sparire. Più stretto in z = più grossi.
-    // X confinato alla BANDA VISIBILE a questa profondità (camera fov 38 @ z14
-    // su (3.2,0,0)): fuori da ~[-2.5, 9.5] i semi cadevano oltre il bordo e
-    // metà polvere finiva sprecata fuori frame.
-    const DUST_X0 = -2.5;
-    const DUST_X1 = 9.5;
-    const DUST_Y0 = -5;
-    const DUST_Y1 = 5;
-    const DUST_Z0 = -4.5;
-    const DUST_Z1 = -1.8;
+    // Dietro a tutte le carte, su TUTTA l'inquadratura: `dustBaseX` va da -1 a 1
+    // e si allarga col formato dello schermo; in verticale nasce e sparisce
+    // oltre il bordo, dove la comparsa non si vede.
+    const DUST_Y = 6.8;
+    const DUST_Z0 = -5.2;
+    const DUST_Z1 = -3;
+    const dustVede = new Float32Array(DUST);
     for (let i = 0; i < DUST; i++) {
-      dustBaseX[i] = DUST_X0 + rand() * (DUST_X1 - DUST_X0);
-      dustY[i] = DUST_Y0 + rand() * (DUST_Y1 - DUST_Y0);
+      dustBaseX[i] = rand() * 2 - 1;
+      dustY[i] = (rand() * 2 - 1) * DUST_Y;
       dustZ[i] = DUST_Z0 + rand() * (DUST_Z1 - DUST_Z0);
       dustPhase[i] = rand() * Math.PI * 2;
       dustSwayAmp[i] = 0.25 + rand() * 0.45; // ondeggio orizzontale leggero
       dustRiseSpeed[i] = 0.06 + rand() * 0.08; // deriva 0.06..0.14 verso l'alto
       dustAngAmp[i] = 0.25 + rand() * 0.1; // rotazione ±0.35
-      // alpha per-particella alto: presenza netta (basta col subliminale)
-      alphas[i] = 0.72 + rand() * 0.25; // 0.72..0.97
+      dustVede[i] = 0.42 + rand() * 0.3; // si vede, ma non ruba la scena alle carte
     }
 
     // Pool della scia: vita, posizione e velocità per particella.
@@ -400,6 +248,10 @@ export class Hero3dComponent implements OnDestroy {
 
     let running = true;
     let visible = true;
+    // Aggiornati da `resize`: la colonna del testo in pixel dell'hero.
+    let testo: Rettangolo = { left: 0, top: 0, right: 0, bottom: 0 };
+    let larghezza = 1;
+    let altezza = 1;
 
     // niente THREE.Clock (deprecato): basta il tempo trascorso
     const start = performance.now();
@@ -408,20 +260,21 @@ export class Hero3dComponent implements OnDestroy {
       if (this.disposed) return;
       this.rafId = requestAnimationFrame(loop);
       if (!running || !visible) return;
+      disegna((performance.now() - start) / 1000);
+    };
 
-      const t = (performance.now() - start) / 1000;
+    const disegna = (t: number) => {
       const dt = Math.min(Math.max(t - lastT, 0), 0.066);
       lastT = t;
 
-      for (const card of cards) {
-        card.mesh.position.y = card.y + Math.sin(t * card.speed + card.phase) * 0.45;
-        card.mesh.rotation.y = Math.sin(t * card.speed * 0.6 + card.phase) * 0.38;
-        card.mesh.rotation.z = card.rotZ + Math.sin(t * 0.3 + card.phase) * 0.06;
-      }
-      // parallasse leggera del puntatore
-      camera.position.x += (pointer.x * 0.9 - camera.position.x) * 0.04;
-      camera.position.y += (-pointer.y * 0.55 - camera.position.y) * 0.04;
-      camera.lookAt(3.2, 0, 0);
+      mano.muovi(t);
+      // parallasse leggera del puntatore: la camera scorre, la mano si inclina
+      camera.position.x += (pointer.x * 0.7 - camera.position.x) * 0.04;
+      camera.position.y += (-pointer.y * 0.45 - camera.position.y) * 0.04;
+      camera.lookAt(0, 0, 0);
+      const g = mano.gruppo.rotation;
+      g.y += (pointer.x * 0.2 - g.y) * 0.05;
+      g.x += (pointer.y * 0.12 - g.x) * 0.05;
 
       // ---- polvere: deriva verso l'alto + ondeggio + rotazione, tutto lento ----
       aggiornaNeve();
@@ -429,20 +282,26 @@ export class Hero3dComponent implements OnDestroy {
         // deriva verticale lentissima con wrap quando esce dal bordo; a Natale
         // scende, e un po' più svelta: così si legge come neve
         if (nevica) {
-          dustY[i] -= dustRiseSpeed[i] * 4 * dt;
-          if (dustY[i] < DUST_Y0) dustY[i] = DUST_Y1;
+          dustY[i] -= dustRiseSpeed[i] * 5 * dt;
+          if (dustY[i] < -DUST_Y) dustY[i] = DUST_Y;
         } else {
           dustY[i] += dustRiseSpeed[i] * dt;
-          if (dustY[i] > DUST_Y1) dustY[i] = DUST_Y0;
+          if (dustY[i] > DUST_Y) dustY[i] = -DUST_Y;
         }
         const sway = Math.sin(t * 0.18 + dustPhase[i]) * dustSwayAmp[i];
-        // la neve copre TUTTA l'inquadratura: si allarga col formato dello
-        // schermo e nasce sopra il bordo, dove la comparsa non si vede
-        positions[i * 3] = nevica
-          ? NEVE_X + ((dustBaseX[i] - DUST_CX) / DUST_SX) * neveSemiX + sway
-          : dustBaseX[i] + sway;
-        positions[i * 3 + 1] = nevica ? dustY[i] * 1.25 : dustY[i];
+        const mezza = MEZZA_APERTURA * (CAMERA_Z - dustZ[i]); // mezza altezza a quella z
+        const mezzaX = mezza * camera.aspect;
+        const x = dustBaseX[i] * mezzaX * 1.05 + sway;
+        positions[i * 3] = x;
+        positions[i * 3 + 1] = dustY[i];
         positions[i * 3 + 2] = dustZ[i];
+        alphas[i] =
+          dustVede[i] *
+          visibilitaPolvere(
+            ((x / mezzaX + 1) / 2) * larghezza,
+            ((1 - dustY[i] / mezza) / 2) * altezza,
+            testo,
+          );
         angles[i] = Math.sin(t * 0.22 + dustPhase[i]) * dustAngAmp[i];
       }
 
@@ -501,25 +360,59 @@ export class Hero3dComponent implements OnDestroy {
       // navy su crema si perdono entrambi, in misura diversa)
       const opTarget = temaScuro() ? 1.5 : 1.35;
       const op = sp.material.uniforms['uOpacity'];
-      op.value = Math.min(opTarget, op.value + dt / 1.4);
+      op.value = fermo ? opTarget : Math.min(opTarget, op.value + dt / 1.4);
 
       renderer.render(scene, camera);
     };
 
+    const hero = hostEl.closest('.hero');
+    const colonna = hero?.querySelector('.hero__copy');
+    const occhiello = colonna?.querySelector('.eyebrow') ?? colonna;
+    const pagina = hero?.querySelector('.hero__inner');
     const resize = () => {
       const { clientWidth, clientHeight } = hostEl;
       if (clientWidth === 0 || clientHeight === 0) return;
+      larghezza = clientWidth;
+      altezza = clientHeight;
       renderer.setSize(clientWidth, clientHeight, false);
       camera.aspect = clientWidth / clientHeight;
       camera.updateProjectionMatrix();
-      neveSemiX = Math.max(DUST_SX, camera.aspect * 6.2);
       // la polvere/scia usano l'attenuazione prospettica in pixel: tieni il
       // uPixelRatio allineato al renderer dopo ogni resize
       sp.material.uniforms['uPixelRatio'].value = renderer.getPixelRatio();
+
+      const base = hostEl.getBoundingClientRect();
+      const inHero = (el: Element | null | undefined): Rettangolo => {
+        const q = el?.getBoundingClientRect() ?? base;
+        return {
+          left: q.left - base.left,
+          top: q.top - base.top,
+          right: q.right - base.left,
+          bottom: q.bottom - base.top,
+        };
+      };
+      testo = inHero(colonna);
+      const posto = disponi({
+        larghezza,
+        altezza,
+        testo,
+        occhiello: inHero(occhiello),
+        fineContenuto: inHero(pagina).right,
+      });
+      const unita = (2 * CAMERA_Z * MEZZA_APERTURA) / altezza; // scena per pixel, a z = 0
+      mano.gruppo.position.set(
+        (posto.cx - larghezza / 2) * unita,
+        (altezza / 2 - posto.cy) * unita,
+        0,
+      );
+      mano.gruppo.scale.setScalar(posto.scala * unita);
+      mano.soloMano(posto.modo === 'stretto');
+      if (fermo) disegna(60);
     };
     resize();
     const resizeObserver = new ResizeObserver(resize);
     resizeObserver.observe(hostEl);
+    if (colonna) resizeObserver.observe(colonna);
     this.cleanupFns.push(() => resizeObserver.disconnect());
 
     // pausa quando fuori viewport o scheda nascosta
@@ -535,16 +428,23 @@ export class Hero3dComponent implements OnDestroy {
       document.removeEventListener('visibilitychange', onVisibility),
     );
 
-    // dispose completo di renderer/geometrie/materiali/texture
     this.cleanupFns.push(() => {
-      geometries.forEach((g) => g.dispose());
-      materials.forEach((m) => m.dispose());
-      textures.forEach((t) => t.dispose());
       renderer.dispose();
       renderer.forceContextLoss();
     });
 
     canvas.classList.add('is-on');
-    loop();
+    hostEl.classList.add('is-on');
+    if (fermo) {
+      // niente ciclo: si ridisegna solo se cambia il tema
+      const temi = new MutationObserver(() => disegna(60));
+      temi.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['data-theme'],
+      });
+      this.cleanupFns.push(() => temi.disconnect());
+    } else {
+      loop();
+    }
   }
 }

@@ -76,7 +76,6 @@ const AMMESSI = new Map([
   // rasterizziamo noi) e un `<app-icon>` non sarebbe nemmeno rappresentabile.
   ['shared/three/suit-points.ts', 'atlante 2x2 dei semi disegnato su canvas: texture, non DOM'],
   ['features/about/particle-school/emblem-shapes.ts', 'glifi campionati su canvas per la forma delle particelle'],
-  ['features/landing/hero-3d/hero-3d.component.ts', 'il fiori disegnato nella texture delle carte 3D'],
 ]);
 
 /** Estensioni scandite. Vedi il commento su AMMESSI per il perché delle ultime due. */
