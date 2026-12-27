@@ -21,6 +21,22 @@ describe('disegno delle carte della home', () => {
     expect(pixel(oro, 15, oro.height / 2)[0]).toBeGreaterThan(100);
   });
 
+  it('⚠️ il pesce sta su un medaglione blu, mai sull’avorio', async () => {
+    const pesce = new Image();
+    pesce.src =
+      'data:image/svg+xml,' +
+      encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="866" height="676"/>');
+    await pesce.decode();
+    const { disegno, oro } = disegnaFronte('4', pesce);
+    const x = disegno.width / 2;
+    const y = Math.round(disegno.height / 2);
+    const [r, g, b] = pixel(disegno, x, y);
+    expect(r).toBeLessThan(60);
+    expect(b).toBeGreaterThan(g);
+    expect(pixel(oro, x, y - 108)[0]).withContext('anello').toBeGreaterThan(200);
+    expect(pixel(oro, x, y)[0]).withContext('centro').toBe(0);
+  });
+
   it('⚠️ l’ombra è sfumata fino al bordo della tela, o si vede il rettangolo', () => {
     const tela = disegnaOmbra();
     const { width: w, height: h } = tela;

@@ -81,7 +81,7 @@ export class Hero3dComponent implements OnDestroy {
   /** Il pesce al centro del quattro. Se non arriva, la carta resta senza. */
   private async caricaPesce(): Promise<HTMLImageElement | null> {
     const img = new Image();
-    img.src = '/home/pesce-carta.webp';
+    img.src = '/home/pesce-carta.svg';
     try {
       await img.decode();
       return img;

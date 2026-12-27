@@ -5,6 +5,7 @@
 export const CARTA = { larga: 2.3, alta: 3.22, raggio: 0.17, spessa: 0.05 };
 const W = 512;
 const H = 717;
+const RAGGIO_MEDAGLIONE = 108;
 
 const NAVY = '#16223f';
 const AVORIO = '#fffdf8';
@@ -57,14 +58,39 @@ function disegnaFiori(
   ctx.restore();
 }
 
-/** Il pesce del marchio al centro della carta. */
-function disegnaPesce(
+/**
+ * Il pesce del marchio al centro della carta, dentro un medaglione blu.
+ * ⚠️ Mai nudo sull'avorio: occhio, denti e fiori sono tagli nel disegno, e sul
+ * bianco diventano buchi bianchi. Il logo vive sul blu.
+ */
+function disegnaMedaglione(
   ctx: CanvasRenderingContext2D,
+  oro: CanvasRenderingContext2D,
   pesce: HTMLImageElement,
-  largo: number,
 ): void {
+  const x = W / 2;
+  const y = H / 2;
+  const fondo = ctx.createRadialGradient(x, y - 30, 10, x, y, RAGGIO_MEDAGLIONE);
+  fondo.addColorStop(0, '#1d3059');
+  fondo.addColorStop(1, '#0e1d37');
+  ctx.fillStyle = fondo;
+  ctx.beginPath();
+  ctx.arc(x, y, RAGGIO_MEDAGLIONE, 0, Math.PI * 2);
+  ctx.fill();
+  const largo = RAGGIO_MEDAGLIONE * 1.42;
   const alto = (largo * pesce.naturalHeight) / pesce.naturalWidth;
-  ctx.drawImage(pesce, (W - largo) / 2, (H - alto) / 2, largo, alto);
+  ctx.drawImage(pesce, x - largo / 2, y - alto / 2, largo, alto);
+
+  oro.strokeStyle = '#fff';
+  for (const [raggio, spessore] of [
+    [RAGGIO_MEDAGLIONE, 6],
+    [RAGGIO_MEDAGLIONE - 12, 2],
+  ]) {
+    oro.lineWidth = spessore;
+    oro.beginPath();
+    oro.arc(x, y, raggio, 0, Math.PI * 2);
+    oro.stroke();
+  }
 }
 
 // Le posizioni dei semi di una carta vera, in frazioni dell'area centrale.
@@ -109,7 +135,7 @@ export function disegnaFronte(
     disegnaFiori(ctx, 178 + fx * 156, 146 + fy * 425, 92, fy > 0.5);
   }
   // il centro del quattro è vuoto: ci sta il pesce
-  if (valore === '4' && pesce) disegnaPesce(ctx, pesce, 176);
+  if (valore === '4' && pesce) disegnaMedaglione(ctx, octx, pesce);
 
   // indici: in alto a sinistra, e capovolti in basso a destra
   ctx.textAlign = 'center';
