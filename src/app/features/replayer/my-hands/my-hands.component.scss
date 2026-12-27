@@ -185,7 +185,7 @@
     // quanto il contenuto — la spaziatura si paga tredici volte.
     letter-spacing: 0.06em;
     text-transform: uppercase;
-    color: var(--copper-600);
+    color: var(--copper-testo);
     height: 36px;
     border-bottom-color: var(--line-strong);
   }
@@ -353,7 +353,7 @@
 }
 
 .mh__cifra--pos {
-  color: var(--felt);
+  color: var(--felt-testo);
 }
 
 .mh__cifra--neg {
@@ -392,7 +392,7 @@
 
   &:hover:not(:disabled),
   &:focus-visible {
-    color: var(--copper-600);
+    color: var(--copper-testo);
   }
 
   &:disabled {
@@ -517,7 +517,7 @@
 
   app-icon { transition: transform var(--t-fast); display: block; }
   &.is-aperta app-icon { transform: rotate(180deg); }
-  &:hover { color: var(--copper-600); }
+  &:hover { color: var(--copper-testo); }
 }
 
 // ⚠️ Il trattino della cella EV vuota è tenue di proposito: dice «qui non si

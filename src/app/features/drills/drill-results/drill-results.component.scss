@@ -156,6 +156,13 @@
   margin-top: 1rem;
 }
 
+.dres__nota {
+  margin-top: 0.9rem;
+  max-width: 62ch;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
 .dres__empty {
   color: var(--text-muted);
   padding: 1rem 0;
@@ -211,12 +218,12 @@
   padding: 0.15rem 0.55rem;
   border-radius: 999px;
   background: color-mix(in srgb, var(--felt) 16%, transparent);
-  color: var(--felt);
+  color: var(--felt-testo);
 }
 
 .dres__pill--loss {
   background: color-mix(in srgb, var(--copper-500) 15%, transparent);
-  color: var(--copper-600);
+  color: var(--copper-testo);
 }
 
 .dres__session-n {
@@ -323,7 +330,7 @@
 
 .dres__verdict {
   font-weight: 800;
-  color: var(--felt);
+  color: var(--felt-testo);
 }
 
 .dres__verdict--ko {

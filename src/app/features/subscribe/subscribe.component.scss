@@ -18,7 +18,7 @@
   font-size: 0.92rem;
 
   a {
-    color: var(--ember);
+    color: var(--copper-testo);
     font-weight: 600;
     text-decoration: underline;
   }
@@ -93,7 +93,7 @@
   strong {
     font-size: 2rem;
     font-family: var(--font-display);
-    color: var(--ember);
+    color: var(--copper-testo);
   }
 
   span {
@@ -222,7 +222,7 @@
 .subscribe__receiver {
   font-family: var(--font-mono, monospace);
   font-weight: 700;
-  color: var(--ember);
+  color: var(--copper-testo);
   word-break: break-all;
 }
 
@@ -315,7 +315,7 @@
   margin: 0.2rem 0 0.6rem;
 
   strong {
-    color: var(--copper-600);
+    color: var(--copper-testo);
     font-variant-numeric: tabular-nums;
   }
 }
@@ -341,7 +341,7 @@
   min-width: 9.5rem;
   text-align: center;
 
-  strong { color: var(--copper-600); }
+  strong { color: var(--copper-testo); }
 }
 
 .subscribe__points-eur {

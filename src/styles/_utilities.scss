@@ -127,7 +127,7 @@
 
 .hero-cards__card--2 {
   transform: rotate(2deg) translateY(-10px);
-  color: var(--copper-600);
+  color: #e25510; // la carta è bianca in ogni tema: il suo rosso non cambia
   animation-delay: 0.25s;
   z-index: 1;
 }
@@ -189,6 +189,14 @@
   justify-content: space-between;
   gap: 1rem;
   flex-wrap: wrap;
+}
+
+// Titolo di sezione col comando accanto («Ultime news»). Senza la riga,
+// `.section-head` lo tiene in colonna e `.spread` lo centra: era l'unico titolo
+// della home fuori allineamento.
+.section-head.spread {
+  flex-direction: row;
+  align-items: flex-end;
 }
 
 // Reveal in ingresso (usare con animation-delay inline per lo stagger)
@@ -310,7 +318,7 @@
   }
 
   a {
-    color: var(--copper-600);
+    color: var(--copper-testo);
     text-decoration: underline;
     text-underline-offset: 2px;
 
@@ -356,7 +364,7 @@
     font-weight: 500;
     letter-spacing: 0.12em;
     text-transform: uppercase;
-    color: var(--copper-600);
+    color: var(--copper-testo);
   }
 
   td {
@@ -435,7 +443,7 @@
   // /lezioni, /docs e /live; /tabelle era salva solo perche' la sua CTA sta
   // fuori da .seo-block. I link editoriali veri restano sottolineati.
   a:not(.btn) {
-    color: var(--copper-600);
+    color: var(--copper-testo);
     text-decoration: underline;
     text-underline-offset: 2px;
 
@@ -533,7 +541,7 @@
   font-family: var(--font-display);
   font-size: 0.92rem;
   font-weight: 600;
-  color: var(--copper-600);
+  color: var(--copper-testo);
 
   &::-webkit-details-marker {
     display: none;

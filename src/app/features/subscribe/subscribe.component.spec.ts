@@ -284,7 +284,7 @@ describe('SubscribeComponent', () => {
     // ⚠️ "2000" senza punto: `Intl.NumberFormat('it-IT')` non raggruppa i numeri
     // di quattro cifre. È lo stesso formattatore del gettone in header, e va
     // lasciato tale — la coerenza vale più di un separatore in più.
-    expect(valore).toContain('2000 pt');
+    expect(valore).toContain('2.000 pt');
     // Euro nella grammatica di denaro.ts: «−2 €», «77 €» (NBSP prima di «€»)
     expect(valore).toMatch(/−2\s€/);
     expect(text(ctx.fixture)).toMatch(/77\s€/);

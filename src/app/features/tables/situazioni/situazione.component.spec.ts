@@ -43,6 +43,16 @@ describe('SituazioneComponent', () => {
     for (const id of ID_LD) document.getElementById(id)?.remove();
   });
 
+  it('nessuna pagina dice «1 mani»', async () => {
+    for (const s of SITUAZIONI) {
+      const f = monta(s.slug, await risolvi(s.slug));
+      expect(f.nativeElement.textContent)
+        .withContext(s.slug)
+        .not.toMatch(/(^|[^\d.,])1 mani/);
+      f.destroy();
+    }
+  });
+
   it('rende un solo h1, la griglia STATICA con 169 celle e nessun bottone, la legenda e il testo', async () => {
     const s = SITUAZIONI[0];
     const f = monta(s.slug, await risolvi(s.slug));

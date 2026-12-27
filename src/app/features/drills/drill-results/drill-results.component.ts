@@ -30,6 +30,8 @@ import { DrillTrendChartComponent } from '../drill-trend-chart/drill-trend-chart
 import { HandCardComponent } from '../hand-card/hand-card.component';
 
 const HISTORY_PAGE = 20;
+/** Da quando le domande seguono la frequenza delle situazioni al tavolo. */
+const DOMANDE_NUOVE_DAL = '2026-12-27T00:00:00.000Z';
 
 @Component({
   selector: 'app-drill-results',
@@ -54,6 +56,7 @@ export class DrillResultsComponent {
   protected readonly onlyErrors = signal(false);
   protected readonly loadingHistory = signal(true);
   private historyPage = 0;
+  private historySeq = 0;
 
   protected readonly hasSession = computed(
     () => this.drill.answers().length > 0,
@@ -93,14 +96,20 @@ export class DrillResultsComponent {
       .map((f) => ({ value: f, label: formatLabel(f) }));
   });
 
-  protected readonly displayedAttempts = computed(() =>
-    this.onlyErrors()
-      ? this.attempts().filter((a) => !a.correct)
-      : this.attempts(),
-  );
-
   protected readonly canLoadMore = computed(
     () => this.attempts().length < this.attemptsTotal(),
+  );
+
+  protected readonly titolo = computed(() => {
+    if (!this.hasSession()) return 'I tuoi risultati';
+    return this.drill.interrotta()
+      ? 'Sessione interrotta'
+      : 'Sessione completata';
+  });
+
+  /** Chi si allenava già prima ha una media fatta con le domande di allora. */
+  protected readonly medieMiste = computed(() =>
+    this.sessions().some((s) => (s.createdAt ?? '') < DOMANDE_NUOVE_DAL),
   );
 
   protected readonly spotLabels = SPOT_TYPE_LABELS;
@@ -127,15 +136,26 @@ export class DrillResultsComponent {
 
   private loadHistory(reset: boolean): void {
     const page = reset ? 1 : this.historyPage + 1;
+    // Cambiando filtro in fretta vince l'ultima richiesta, non l'ultima risposta.
+    const giro = ++this.historySeq;
     this.loadingHistory.set(true);
-    this.drill.getHistory(page, HISTORY_PAGE, this.formatFilter() || undefined).subscribe({
+    const richiesta = this.drill.getHistory(
+      page,
+      HISTORY_PAGE,
+      this.formatFilter() || undefined,
+      this.onlyErrors(),
+    );
+    richiesta.subscribe({
       next: (h) => {
+        if (giro !== this.historySeq) return;
         this.historyPage = page;
         this.attemptsTotal.set(h.total);
         this.attempts.update((cur) => (reset ? h.items : [...cur, ...h.items]));
         this.loadingHistory.set(false);
       },
-      error: () => this.loadingHistory.set(false),
+      error: () => {
+        if (giro === this.historySeq) this.loadingHistory.set(false);
+      },
     });
   }
 
@@ -146,6 +166,7 @@ export class DrillResultsComponent {
 
   protected toggleOnlyErrors(): void {
     this.onlyErrors.update((v) => !v);
+    this.loadHistory(true);
   }
 
   protected loadMore(): void {

@@ -101,15 +101,22 @@
         [class.is-invalid]="profileForm.controls.nomeSala.touched && profileForm.controls.nomeSala.invalid"
       />
       <span id="nomesala-aiuto" class="nota">
-        Durante le lezioni dal vivo comparirai come
-        <strong>{{ profileForm.controls.nomeSala.value.trim() || user()?.nickname }}</strong>
-        invece che col nickname: lo vedono il coach e gli altri partecipanti,
-        col tuo nickname <strong>{{ user()?.nickname }}</strong> accanto
-        nell'elenco dei presenti, così chi tiene la lezione ti ricollega a
-        Discord. Lascialo vuoto per restare
-        <strong>{{ user()?.nickname }}</strong>. Il nome nuovo si vede dal
-        <strong>prossimo ingresso</strong> in sala: se sei dentro adesso, esci e
-        rientra.
+        @if (profileForm.controls.nomeSala.value.trim(); as nome) {
+          Durante le lezioni dal vivo comparirai come <strong>{{ nome }}</strong>
+          invece che col nickname: lo vedono il coach e gli altri partecipanti,
+          col tuo nickname <strong>{{ user()?.nickname }}</strong> accanto
+          nell'elenco dei presenti, così chi tiene la lezione ti ricollega a
+          Discord. Lascialo vuoto per restare
+          <strong>{{ user()?.nickname }}</strong>. Il nome nuovo si vede dal
+          <strong>prossimo ingresso</strong> in sala: se sei dentro adesso, esci e
+          rientra.
+        } @else {
+          Durante le lezioni dal vivo compari col tuo nickname,
+          <strong>{{ user()?.nickname }}</strong>. Se scrivi un nome, lo vedranno
+          il coach e gli altri partecipanti al posto del nickname, che resta
+          accanto nell'elenco dei presenti. Vale dal
+          <strong>prossimo ingresso</strong> in sala.
+        }
       </span>
       @if (profileForm.controls.nomeSala.touched && profileForm.controls.nomeSala.invalid) {
         <span id="nomesala-errore" class="field-error">

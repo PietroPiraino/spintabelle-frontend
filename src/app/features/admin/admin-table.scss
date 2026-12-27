@@ -75,7 +75,7 @@
     font-weight: 500;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--copper-600);
+    color: var(--copper-testo);
     height: 36px;
     // ⚠️ Sfondo OPACO: l'intestazione è `sticky` e senza di esso il contenuto
     // le scorrerebbe sotto restando leggibile.
@@ -568,7 +568,7 @@
     opacity: 0.72;
 
     code {
-      color: var(--copper-600);
+      color: var(--copper-testo);
       border-bottom: 1px dashed currentColor;
     }
   }

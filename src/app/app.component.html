@@ -1,5 +1,9 @@
+<!-- Un pulsante e non un link «#contenuto»: con <base href="/"> porterebbe alla home. -->
+<button type="button" class="salta" (click)="contenuto.focus()">
+  Salta al contenuto
+</button>
 <app-header />
-<main class="app-main">
+<main class="app-main" #contenuto tabindex="-1">
   <router-outlet />
 </main>
 <app-footer />

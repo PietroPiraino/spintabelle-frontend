@@ -110,7 +110,7 @@ export class HeaderComponent {
 
   /** Punti BFF col separatore migliaia italiano (150000 → "150.000"). */
   protected readonly pointsFmt = computed(() =>
-    new Intl.NumberFormat('it-IT').format(this.auth.points()),
+    new Intl.NumberFormat('it-IT', { useGrouping: true }).format(this.auth.points()),
   );
 
   protected toggleMenu(): void {

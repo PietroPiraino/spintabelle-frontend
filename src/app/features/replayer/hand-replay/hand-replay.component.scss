@@ -1136,7 +1136,7 @@
   color: var(--text-faint);
 
   &.is-pos {
-    color: var(--felt);
+    color: var(--felt-testo);
   }
 
   &.is-neg {
@@ -1442,7 +1442,7 @@
 
   &--mio {
     border-color: var(--copper-500);
-    color: var(--copper-600);
+    color: var(--copper-testo);
   }
 }
 

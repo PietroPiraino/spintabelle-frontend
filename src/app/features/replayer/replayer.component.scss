@@ -63,7 +63,7 @@
   padding: 0.15rem 0.55rem;
   border-radius: 999px;
   border: 1px solid var(--copper-600);
-  color: var(--copper-600);
+  color: var(--copper-testo);
   font-size: 0.78rem;
   font-weight: 600;
 }
@@ -267,7 +267,7 @@
 }
 
 .rc__avviso {
-  color: var(--copper-600);
+  color: var(--copper-testo);
 }
 
 .rc__conclusione {
@@ -339,10 +339,10 @@
   cursor: pointer;
   transition: color var(--t-fast), border-color var(--t-fast);
 
-  &:hover { color: var(--copper-600); border-color: var(--copper-600); }
+  &:hover { color: var(--copper-testo); border-color: var(--copper-600); }
 
   &.is-attivo {
-    color: var(--copper-600);
+    color: var(--copper-testo);
     border-color: var(--copper-600);
     // Il cuore è disegnato come contorno (`fill: none` sul root del
     // componente): pieno lo si ottiene qui, senza una seconda icona.
@@ -411,7 +411,7 @@
   border-radius: var(--radius);
   background: color-mix(in srgb, var(--felt) 8%, transparent);
 
-  app-icon { color: var(--felt); }
+  app-icon { color: var(--felt-testo); }
 }
 
 .rc__esito-titolo {

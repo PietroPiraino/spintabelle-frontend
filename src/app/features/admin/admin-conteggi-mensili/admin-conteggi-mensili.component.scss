@@ -212,12 +212,12 @@
 // parola, l'avviso sopra l'elenco NOMINA le righe, e chi non distingue i toni
 // legge lo stesso quello che serve.
 .cm__senza-back {
-  color: var(--copper-600);
+  color: var(--copper-testo);
 }
 // Il rimborso al giocatore: rame e non `.is-perdita`, perché quel rosso
 // significa «hai perso» e qui non si è perso niente — si restituisce.
 .cm__rimborso {
-  color: var(--copper-600);
+  color: var(--copper-testo);
 }
 
 // Lo scarto fra quanto l'agente doveva mandare e quanto ha mandato.
@@ -226,7 +226,7 @@
 // un pezzo di un bonifico, non si è perso del denaro. Due fatti diversi con lo
 // stesso colore si leggono come lo stesso fatto.
 .cm__scarto {
-  color: var(--copper-600);
+  color: var(--copper-testo);
 }
 
 // La quadratura riuscita: l'oro del tono «ok» di `.admin-stato`, cioè lo

@@ -255,7 +255,7 @@
 
   &:hover {
     border-color: var(--copper-500);
-    color: var(--copper-600);
+    color: var(--copper-testo);
     box-shadow: 0 0 14px rgba(255, 106, 31, 0.3);
   }
 }
@@ -296,7 +296,7 @@
     // serve: l'icona vera sta nel template, dietro un @if.
     .header__theme-check {
       margin-left: auto;
-      color: var(--copper-600);
+      color: var(--copper-testo);
       display: inline-flex;
     }
   }

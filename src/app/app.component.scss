@@ -6,7 +6,34 @@
   z-index: 2; // sopra la grana di sfondo
 }
 
+// Primo elemento raggiungibile con Tab: fuori dallo schermo finché non ha il
+// fuoco, sopra l'intestazione (z-index 50) quando ce l'ha.
+.salta {
+  position: fixed;
+  top: 0.6rem;
+  left: 0.6rem;
+  z-index: 70;
+  min-height: 44px;
+  padding: 0.5rem 1.1rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--glass-strong);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  transform: translateY(-200%);
+
+  &:focus {
+    transform: none;
+  }
+}
+
 .app-main {
+  // il fuoco ci arriva solo da «Salta al contenuto»: niente cornice alla pagina
+  &:focus {
+    outline: none;
+  }
+
   flex: 1;
   display: flex;
   flex-direction: column;

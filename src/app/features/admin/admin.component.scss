@@ -141,7 +141,7 @@
 
   // accento attivo del sito: ember per il testo, copper per l'indicatore
   &.is-active {
-    color: var(--ember);
+    color: var(--copper-testo);
     background: var(--surface-2);
     box-shadow: inset 2px 0 0 var(--copper-400);
   }
@@ -159,7 +159,7 @@
   padding: 0 0.45rem;
   border: 1px solid var(--copper-400);
   border-radius: 999px;
-  color: var(--ember);
+  color: var(--copper-testo);
 }
 
 .admin-shell__soon {

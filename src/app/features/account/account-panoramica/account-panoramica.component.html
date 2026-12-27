@@ -53,9 +53,9 @@
             }
             @default {
               <p>
-                Piano <strong>{{ p.etichetta }}</strong>
-                @if (p.scadenza) {
-                  , valido fino al <strong>{{ p.scadenza | date: 'd MMM yyyy' }}</strong>
+                Piano <strong>{{ p.etichetta }}</strong
+                >@if (p.scadenza) {<span>, valido fino al </span
+                  ><strong>{{ p.scadenza | date: 'd MMM yyyy' }}</strong>
                   @if (p.giorni !== null) {
                     ({{ p.giorni }} giorni)
                   }

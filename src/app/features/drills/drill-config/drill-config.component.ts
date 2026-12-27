@@ -41,6 +41,7 @@ import {
 import {
   frasePoolVuoto,
   frasePreparazione,
+  profonditaPredefinita,
   testoProfondita,
 } from '../drill-frase';
 import {
@@ -180,7 +181,10 @@ export class DrillConfigComponent {
     return this.combos().filter(
       (c) =>
         (fmt.size ? fmt.has(c.format) : true) &&
-        (depths.size ? depths.has(c.depth) : true),
+        (depths.size
+          ? depths.has(c.depth)
+          : // senza scelta, a tre giocatori il server si ferma a 25 bb
+            !c.format.startsWith('spin') || Math.floor(parseFloat(c.depth)) <= 25),
     );
   });
 
@@ -375,6 +379,7 @@ export class DrillConfigComponent {
           situazioni: (p.spotTypes ?? []).map((s) => SPOT_TYPE_LABELS[s]),
           minDisponibile: min,
           maxDisponibile: max,
+          automatica: this.profAutomatica(),
         }),
       };
     });
@@ -433,6 +438,11 @@ export class DrillConfigComponent {
     testoProfondita(this.selectedDepths(), this.availableDepths()),
   );
 
+  /** Che cosa vale se non si sceglie: «fino a 25 bb», o niente limite. */
+  protected readonly profAutomatica = computed(() =>
+    profonditaPredefinita(this.selectedFormats()),
+  );
+
   /**
    * Fasce rapide. ⚠️ I confini sono un GIUDIZIO EDITORIALE, non un dato: 10 e
    * 20 bb sono la zona push/fold e quella in cui l'open-shove smette di essere
@@ -458,6 +468,7 @@ export class DrillConfigComponent {
       .filter((f) => this.selectedFormats().has(f.format))
       .map((f) => f.label),
     profondita: this.testoProf(),
+    profonditaAutomatica: this.profAutomatica(),
     posizioni: [...this.selectedPositions()],
     situazioni: [...this.selectedSpotTypes()].map((s) => SPOT_TYPE_LABELS[s]),
     difficolta: this.difficulty(),

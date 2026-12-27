@@ -9,6 +9,7 @@
 
   h1 {
     margin-top: 0.5rem;
+    margin-bottom: 0.9rem;
   }
 
   h2 {
@@ -26,7 +27,7 @@
   // `a:not(.btn)`: la regola di colonna (0-1-1) batterebbe `.btn--primary`
   // (0-1-0) e renderebbe illeggibile un pulsante dentro la voce.
   a:not(.btn) {
-    color: var(--copper-600);
+    color: var(--copper-testo);
     text-decoration: underline;
     text-underline-offset: 2px;
 
@@ -50,7 +51,7 @@
     text-decoration: none;
 
     &:hover {
-      color: var(--copper-600);
+      color: var(--copper-testo);
     }
   }
 }
@@ -100,7 +101,7 @@
     color: var(--cream-100);
 
     &:hover {
-      color: var(--copper-600);
+      color: var(--copper-testo);
     }
   }
 }

@@ -24,8 +24,8 @@
 
         @if (v.esempio) {
           <!--
-            L'esempio e' un <p> con una classe, non un <aside> ne' un <h2>:
-            e' prosa che appartiene alla voce, e un heading in piu' spezzerebbe
+            L'esempio è un <p> con una classe, non un <aside> né un <h2>:
+            è prosa che appartiene alla voce, e un heading in più spezzerebbe
             la gerarchia (un solo h1, poi gli h2 di servizio qui sotto).
           -->
           <p class="voce__esempio"><strong>Esempio.</strong> {{ v.esempio }}</p>
@@ -36,7 +36,7 @@
           <div class="seo-block__cta">
             <p>
               @if (v.guida; as g) {
-                Per approfondire c'e'
+                Per approfondire c'è
                 <a [routerLink]="g.href">{{ g.testo }}</a>{{ v.strumento ? ';' : '.' }}
               }
               @if (v.strumento; as s) {
@@ -61,12 +61,12 @@
 
         <div class="voce__chiusura">
           <p>
-            Il glossario e' gratuito e non richiede un account. Se vuoi mettere
+            Il glossario è gratuito e non richiede un account. Se vuoi mettere
             insieme questi concetti, la
             <a routerLink="/guide/strategia-spin-and-go"
               >guida completa alla strategia Spin &amp; Go</a
             >
-            e' il punto da cui partire; per le tabelle preflop e gli esercizi
+            è il punto da cui partire; per le tabelle preflop e gli esercizi
             basta <a routerLink="/registrazione">registrarsi</a>, gratis.
           </p>
         </div>
@@ -76,7 +76,7 @@
 } @else {
   <!--
     Slug sconosciuto. In produzione non ci si arriva quasi mai: `glossario/:slug`
-    e' prerenderizzata per ogni slug noto e Cloudflare risponde 404
+    è prerenderizzata per ogni slug noto e Cloudflare risponde 404
     (public/404.html) sugli altri. Questo ramo copre la navigazione interna
     verso un link rotto.
   -->
@@ -84,7 +84,7 @@
     <div class="container">
       <div class="empty-state">
         <div class="empty-state__suit" aria-hidden="true"></div>
-        <p>Questa voce non esiste o e' stata spostata.</p>
+        <p>Questa voce non esiste o è stata spostata.</p>
         <a routerLink="/glossario" class="btn btn--primary">Tutto il glossario</a>
       </div>
     </div>

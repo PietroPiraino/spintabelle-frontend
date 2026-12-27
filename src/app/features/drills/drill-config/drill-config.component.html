@@ -106,9 +106,10 @@
         <details class="faq__item">
           <summary class="faq__sum"><h3 class="faq__q">Su quali formati si allena?</h3></summary>
           <p class="faq__a">
-            Sugli stessi delle tabelle: Spin &amp; Go e Twister tre-max, a tutte
-            le profondità di stack disponibili, comprese le varianti con ante e
-            quelle con stack asimmetrici.
+            Sugli stessi delle tabelle: Spin &amp; Go e Twister tre-max, con le
+            varianti con ante e quelle con stack asimmetrici. Se non scegli tu,
+            le domande seguono quanto spesso una situazione capita al tavolo e a
+            tre giocatori arrivano a 25 big blind.
           </p>
         </details>
         <details class="faq__item">
@@ -191,7 +192,7 @@
         etichetta="Profondità"
         idPannello="ms-profondita"
         nomePlurale="profondità"
-        tuttiLabel="tutte le profondità"
+        [tuttiLabel]="profAutomatica() ?? 'tutte le profondità'"
         [compatta]="true"
         [opzioni]="opzioniProfondita()"
         [valoreTesto]="testoProf()"

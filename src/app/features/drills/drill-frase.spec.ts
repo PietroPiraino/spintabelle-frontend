@@ -2,6 +2,7 @@ import {
   DatiFrase,
   frasePoolVuoto,
   frasePreparazione,
+  profonditaPredefinita,
   testoProfondita,
 } from './drill-frase';
 
@@ -74,6 +75,22 @@ describe('frasePreparazione', () => {
     expect(frasePreparazione(base)).toBe(
       'Ti proporremo 20 mani di Spin & Go, a qualsiasi profondità, da qualsiasi posizione e in qualsiasi situazione, fold compresi.',
     );
+  });
+
+  it('⚠️ senza scegliere la profondità dice fin dove si arriva davvero', () => {
+    // A tre giocatori il server si ferma a 25 bb: «a qualsiasi profondità»
+    // sarebbe falso.
+    expect(profonditaPredefinita(['spin', 'spin_ante'])).toBe('fino a 25 bb');
+    expect(profonditaPredefinita(['spin', 'husng'])).toBe(
+      'fino a 25 bb a tre giocatori',
+    );
+    expect(profonditaPredefinita(['husng_ante'])).toBeNull();
+    const con = { ...base, profonditaAutomatica: 'fino a 25 bb' };
+    expect(frasePreparazione(con)).toContain('Spin & Go, fino a 25 bb, da');
+    // la scelta a mano vince
+    expect(
+      frasePreparazione({ ...con, profondita: 'da 26 a 33 bb' }),
+    ).toContain('da 26 a 33 bb');
   });
 
   it('⚠️ dice «ti PROPORREMO», mai «ti serviremo»', () => {

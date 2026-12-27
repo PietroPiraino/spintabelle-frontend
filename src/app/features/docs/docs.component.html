@@ -4,8 +4,8 @@
   `authGuard` e Google riceveva la shell CSR col canonical della home, tanto che
   Search Console la classificava come duplicato della homepage ("Pagina
   alternativa con tag canonical appropriato"). Il gate sta nel componente; i
-  dati restano protetti dal backend (`GET /documents` e' JwtAuthGuard, e il
-  link di download e' firmato per-richiesta).
+  dati restano protetti dal backend (`GET /documents` è JwtAuthGuard, e il
+  link di download è firmato per-richiesta).
 -->
 @if (!auth.isAuthenticated()) {
   <section class="section">
@@ -26,7 +26,7 @@
       <!--
         ⚠️ Il gate sta QUI, subito sotto l'h1, e non in fondo alla pagina come
         fino al 23/08/2026: era l'ultimo blocco dopo tutto l'evergreen e le FAQ,
-        quindi sopra la piega non c'era nessun pulsante. E non porta piu'
+        quindi sopra la piega non c'era nessun pulsante. E non porta più
         `.seo-block`, che lo faceva leggere come un altro paragrafo di SEO.
       -->
       <section class="gate" aria-labelledby="docs-gate">
@@ -58,7 +58,7 @@
           invece di lasciarti costruire da zero un report che esiste già.
         </p>
         <!--
-          ⚠️ Da qui in giu' e' richiudibile: il teaser deve mostrare la CTA e
+          ⚠️ Da qui in giu' è richiudibile: il teaser deve mostrare la CTA e
           l'apertura, non un muro di testo scritto per i motori. Il contenuto
           resta nell'HTML (e nel conteggio della guardia): cambia solo lo
           schermo che occupa.
@@ -85,9 +85,9 @@
 
         <h2>Come funziona l'accesso</h2>
         <p>
-          Ogni materiale ha il proprio livello: alcuni sono aperti a tutti gli
-          iscritti, altri riservati agli abbonati. Quelli bloccati restano
-          visibili nell'elenco con l'indicazione di cosa serve per sbloccarli.
+          Alcuni materiali sono aperti a tutti gli iscritti, gli altri sono
+          riservati agli abbonati. Quelli riservati restano visibili
+          nell'elenco, così sai sempre che cosa c'è.
           I download passano da un link firmato che scade dopo pochi secondi,
           quindi non sono condivisibili fuori dalla scuola.
         </p>

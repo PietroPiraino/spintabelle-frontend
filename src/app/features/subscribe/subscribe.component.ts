@@ -526,7 +526,7 @@ export class SubscribeComponent {
   }
 
   protected fmtPunti(n: number): string {
-    return new Intl.NumberFormat('it-IT').format(n);
+    return new Intl.NumberFormat('it-IT', { useGrouping: true }).format(n);
   }
 
   protected clearDiscounts(): void {

@@ -23,7 +23,7 @@
 // «Email non verificata»: rame a token (in Tramonto il rame è rosa), non un
 // `rgba(255, 106, 31, …)` scritto a mano.
 .account__badge-warn {
-  color: var(--copper-600);
+  color: var(--copper-testo);
   border-color: color-mix(in srgb, var(--copper-500) 40%, transparent);
   background: color-mix(in srgb, var(--copper-500) 8%, transparent);
 }

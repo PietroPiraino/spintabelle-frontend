@@ -15,4 +15,17 @@ describe('AppComponent', () => {
     const fixture = TestBed.createComponent(AppComponent);
     expect(fixture.componentInstance).toBeTruthy();
   });
+
+  it('«Salta al contenuto» è il primo elemento e porta il fuoco in <main>', async () => {
+    const fixture = TestBed.createComponent(AppComponent);
+    const el = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(el);
+    await fixture.whenStable();
+    const primo = el.querySelector<HTMLElement>('a, button, input, [tabindex]')!;
+    expect(primo.textContent).toContain('Salta al contenuto');
+    primo.click();
+    expect(document.activeElement).toBe(el.querySelector('main'));
+    el.remove();
+    window.scrollTo(0, 0); // il fuoco scorre la pagina: non lasciarla così alle altre prove
+  });
 });

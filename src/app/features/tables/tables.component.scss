@@ -291,7 +291,7 @@
 
   &:hover:not(:disabled) {
     border-color: var(--copper-500);
-    color: var(--copper-600);
+    color: var(--copper-testo);
   }
 
   &:disabled {
@@ -377,7 +377,7 @@
 
   &:hover {
     border-color: var(--copper-500);
-    color: var(--copper-600);
+    color: var(--copper-testo);
   }
 }
 
@@ -395,7 +395,7 @@
   border-radius: 999px;
   border: 1px solid var(--copper-500);
   background: rgba(255, 106, 31, 0.1);
-  color: var(--copper-600);
+  color: var(--copper-testo);
   font-family: var(--font-mono);
   font-size: 0.74rem;
   font-weight: 600;
@@ -476,7 +476,7 @@ button.pf__step {
 }
 
 .pf__step-action--wait {
-  color: var(--copper-600);
+  color: var(--copper-testo);
   animation: pf-deciding 1.6s ease-in-out infinite;
 }
 
@@ -547,7 +547,7 @@ button.pf__step {
 }
 
 .pf__action-go {
-  color: var(--copper-600);
+  color: var(--copper-testo);
 }
 
 .pf__dot {
@@ -667,7 +667,7 @@ button.pf__step {
 }
 
 .is-pos {
-  color: var(--felt);
+  color: var(--felt-testo);
 }
 
 .is-neg {

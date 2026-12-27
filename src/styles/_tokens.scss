@@ -19,21 +19,28 @@
 
   // Brand / neon
   --navy-700: #1b2a4a;
-  --copper-600: #e25510; // arancio profondo
+  --copper-600: #e25510; // arancio profondo: bordi, icone, pulsanti
+  // L'arancio quando è TESTO. `--copper-600` su fondo chiaro vale 3,2-3,8 e il
+  // minimo per leggere è 4,5.
+  --copper-testo: #b93c0a;
   --copper-500: #ff6a1f; // arancio elettrico (neon 1)
   --copper-400: #ff7d36;
   --ember: #ff6a1f;
   --gold: #ffb547;
   --neon-cyan: #00d4d4; // neon 2: focus, dettagli
   --felt: #00a96e; // smeraldo: badge "base" / successi
-  --danger: #d9442f;
+  --felt-testo: #00764d; // lo smeraldo quando è testo
+  --danger: #c23421;
 
   // Testo
   --cream-100: #16223f; // (alias storico: ora è il testo principale navy)
   --cream-300: #31405f;
   --text: #16223f;
-  --text-muted: rgba(22, 34, 63, 0.64);
-  --text-faint: rgba(22, 34, 63, 0.38);
+  // I due grigi si leggono entrambi (≥ 4,5 sul fondo peggiore di ogni tema) e
+  // restano due livelli. ⚠️ Il più chiaro era a 0,38, cioè 2,3 di contrasto:
+  // non rischiararlo per «alleggerire», c'è scritto dentro qualcosa.
+  --text-muted: rgba(22, 34, 63, 0.76);
+  --text-faint: rgba(22, 34, 63, 0.64);
 
   // Bordi e linee
   --line: rgba(22, 34, 63, 0.1);
@@ -43,7 +50,7 @@
   --glass-bg: rgba(255, 255, 255, 0.78); // header/overlay vetro
   --glass-strong: rgba(255, 255, 255, 0.96); // menu mobile
   --btn-ghost-bg: rgba(255, 255, 255, 0.7);
-  --gold-text: #b06f00; // oro leggibile come testo
+  --gold-text: #8e5900; // oro leggibile come testo
 
   // ⚠️ SAGOMA (non un colore), identica nei tre temi come `--logo-plate`: è la
   // maschera del seme di picche usata da `.empty-state__suit` e
@@ -123,7 +130,7 @@
   --serie-1: var(--copper-500); // prima serie (entrate, incasso, riproduzioni)
   --serie-2: var(--gold); // seconda serie (rinnovi)
   --serie-3: var(--act-check); // terza serie (ritorni)
-  --serie-neutra: var(--text-faint); // uscite / spese
+  --serie-neutra: color-mix(in srgb, var(--text) 40%, transparent); // uscite / spese
 
   // Ombre e bagliori neon
   --glow-copper: 0 0 32px rgba(255, 106, 31, 0.3);
@@ -201,20 +208,22 @@
   --surface-glass: rgba(255, 250, 246, 0.7);
 
   --navy-700: #46213c; // prugna (carte, testi brand)
-  --copper-600: #d62360; // rosa profondo per testo/link
+  --copper-600: #d62360; // rosa profondo: bordi e icone
+  --copper-testo: #b81a50;
   --copper-500: #f43f7f; // rosa shocking (neon 1)
   --copper-400: #f75f93;
   --ember: #f43f7f;
   --gold: #ffb547;
   --neon-cyan: #a06bf0; // lavanda: focus, dettagli
   --felt: #00a070;
-  --danger: #d9442f;
+  --felt-testo: #00744c;
+  --danger: #b8301e;
 
   --cream-100: #46213c; // testo principale prugna
   --cream-300: #65395a;
   --text: #46213c;
-  --text-muted: rgba(70, 33, 60, 0.66);
-  --text-faint: rgba(70, 33, 60, 0.4);
+  --text-muted: rgba(70, 33, 60, 0.82);
+  --text-faint: rgba(70, 33, 60, 0.7);
 
   --line: rgba(70, 33, 60, 0.12);
   --line-strong: rgba(70, 33, 60, 0.22);
@@ -222,7 +231,7 @@
   --glass-bg: rgba(255, 248, 244, 0.78);
   --glass-strong: rgba(255, 250, 246, 0.96);
   --btn-ghost-bg: rgba(255, 255, 255, 0.65);
-  --gold-text: #a05f00;
+  --gold-text: #8e5400;
   --halo: rgba(253, 238, 228, 0.95);
 
   // Substrato dei loghi di terzi: bianco anche qui, di proposito (vedi `:root`).
@@ -272,17 +281,19 @@
   --surface-glass: rgba(18, 26, 51, 0.7);
 
   --copper-600: #ff8a5c; // arancio per testo/link su scuro
+  --copper-testo: #ff8a5c;
   --copper-500: #ff6a1f;
   --copper-400: #ff7d36;
   --neon-cyan: #2ee6e6;
+  --felt-testo: #2fce96;
   --felt: #2fce96;
   --danger: #ff7a66;
 
   --cream-100: #ede4cd;
   --cream-300: #d8cdb0;
   --text: #ede4cd;
-  --text-muted: rgba(237, 228, 205, 0.65);
-  --text-faint: rgba(237, 228, 205, 0.4);
+  --text-muted: rgba(237, 228, 205, 0.7);
+  --text-faint: rgba(237, 228, 205, 0.55);
 
   --line: rgba(237, 228, 205, 0.1);
   --line-strong: rgba(237, 228, 205, 0.22);

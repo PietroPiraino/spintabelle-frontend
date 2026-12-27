@@ -8,7 +8,7 @@
   color: var(--text-muted);
 
   &.is-debito {
-    color: var(--copper-600);
+    color: var(--copper-testo);
   }
 }
 
@@ -27,7 +27,7 @@
   // ⚠️ Solo l'EV prende colore, come nella colonna. Il totale dei fondi puo'
   // essere negativo (anticipi bruciati) e resta neutro: colorarlo qui
   // inventerebbe un segnale che la tabella sotto non da'.
-  color: var(--copper-600);
+  color: var(--copper-testo);
 }
 
 // Lo stacco dalla tabella che segue. ⚠️ Vive qui e non nel primitivo condiviso
@@ -55,7 +55,7 @@
     font-variant-numeric: tabular-nums;
 
     &.is-debito {
-      color: var(--copper-600);
+      color: var(--copper-testo);
     }
   }
 }
@@ -71,7 +71,7 @@
 
 .stk__mov {
   strong.is-debito {
-    color: var(--copper-600);
+    color: var(--copper-testo);
   }
 
   strong {
@@ -126,5 +126,5 @@
 // La coda di lavoro sopra l'elenco dei movimenti: rame, il tono che questo
 // pannello usa già per «manca un dato» (mai `--danger`, che vuol dire «perso»).
 .stk__coda {
-  color: var(--copper-600);
+  color: var(--copper-testo);
 }

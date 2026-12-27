@@ -186,7 +186,8 @@ export class ShopComponent {
   // ── Formattazione ──
 
   protected fmt(n: number): string {
-    return new Intl.NumberFormat('it-IT').format(n);
+    // «9.000» accanto a «30.000»: da solo Intl mette il punto da cinque cifre in su
+    return new Intl.NumberFormat('it-IT', { useGrouping: true }).format(n);
   }
 
   /**

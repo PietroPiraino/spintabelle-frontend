@@ -55,6 +55,10 @@ export class DrillService {
 
   readonly hasSession = computed(() => this.sessionId() !== null);
   readonly answeredCount = computed(() => this.answers().length);
+  /** Chiusa prima dell'ultima mano. */
+  readonly interrotta = computed(
+    () => this.answers().length > 0 && this.answers().length < this.total(),
+  );
 
   // ── chiamate REST ─────────────────────────────────────────────────────────
 
@@ -117,9 +121,15 @@ export class DrillService {
     return this.http.get<DrillOptions>(`${API}/drills/options`);
   }
 
-  getHistory(page = 1, limit = 20, format?: string): Observable<DrillHistory> {
+  getHistory(
+    page = 1,
+    limit = 20,
+    format?: string,
+    soloErrori = false,
+  ): Observable<DrillHistory> {
     let params = new HttpParams().set('page', page).set('limit', limit);
     if (format) params = params.set('format', format);
+    if (soloErrori) params = params.set('soloErrori', 'true');
     return this.http.get<DrillHistory>(`${API}/drills/history`, { params });
   }
 
@@ -211,6 +221,22 @@ export class DrillService {
     }
     this.loadNext();
     return false;
+  }
+
+  /**
+   * «Termina» a metà. ⚠️ Toglie la mano e la sessione, non le risposte date: i
+   * risultati si leggono da lì. Senza, tornando indietro la mano era ancora al
+   * tavolo e ogni risposta dava errore, perché sul server la sessione è chiusa.
+   */
+  termina(): void {
+    const id = this.sessionId();
+    if (id) this.endSession(id).subscribe({ error: () => undefined });
+    this.sessionId.set(null);
+    this.question.set(null);
+    this.lastResult.set(null);
+    this.errorMsg.set(null);
+    this.submitting.set(false);
+    this.phase.set('idle');
   }
 
   reset(): void {

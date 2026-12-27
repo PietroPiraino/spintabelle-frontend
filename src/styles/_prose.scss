@@ -45,7 +45,7 @@
     font-size: 0.95rem;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    color: var(--copper-600);
+    color: var(--copper-testo);
   }
 
   // ── Paragrafi e inline ─────────────────────────────────────────────────────
@@ -66,7 +66,7 @@
   // `.prose a` (0-1-1) batte `.btn--primary` (0-1-0) e ricolorerebbe un
   // pulsante di rame sul suo gradiente rame→oro, sottolineandolo per giunta.
   a:not(.btn) {
-    color: var(--copper-600);
+    color: var(--copper-testo);
     text-decoration: underline;
     text-underline-offset: 2px;
     text-decoration-thickness: 1px;

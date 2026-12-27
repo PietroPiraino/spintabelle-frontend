@@ -163,6 +163,8 @@ export function dettaglioPercorso(
     /** Estremi realmente disponibili, in bb mostrati. */
     minDisponibile: number;
     maxDisponibile: number;
+    /** Che cosa vale senza estremi (`profonditaPredefinita`); assente = tutte. */
+    automatica?: string | null;
   },
 ): string {
   const parti: string[] = [];
@@ -170,7 +172,7 @@ export function dettaglioPercorso(
   const min = p.minBb ?? opts.minDisponibile;
   const max = p.maxBb ?? opts.maxDisponibile;
   if (p.minBb === undefined && p.maxBb === undefined) {
-    parti.push('tutte le profondità');
+    parti.push(opts.automatica ?? 'tutte le profondità');
   } else if (p.minBb === undefined) {
     parti.push(`fino a ${formattaBb(max)} bb`);
   } else if (p.maxBb === undefined) {

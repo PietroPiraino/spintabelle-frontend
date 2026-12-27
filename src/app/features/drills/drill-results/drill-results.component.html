@@ -1,6 +1,6 @@
 <section class="container dres">
   <header class="dres__head">
-    <h1>{{ hasSession() ? 'Sessione completata' : 'I tuoi risultati' }}</h1>
+    <h1>{{ titolo() }}</h1>
   </header>
 
   <!-- riepilogo della sessione appena conclusa -->
@@ -90,6 +90,14 @@
         </div>
       </div>
 
+      @if (medieMiste()) {
+        <p class="dres__nota">
+          Dal 27 dicembre 2026 le domande seguono quanto spesso una situazione
+          capita al tavolo. Le medie di prima, con domande più rare, non si
+          confrontano con quelle nuove.
+        </p>
+      }
+
       <!-- andamento nel tempo -->
       @if (trendSessions().length >= 2) {
         <h3 class="dres__h3">Andamento nel tempo</h3>
@@ -148,16 +156,18 @@
         </select>
         <button
           class="dres__toggle"
+          type="button"
           [class.dres__toggle--on]="onlyErrors()"
+          [attr.aria-pressed]="onlyErrors()"
           (click)="toggleOnlyErrors()"
         >
           Solo errori
         </button>
       </div>
 
-      @if (displayedAttempts().length) {
+      @if (attempts().length) {
         <div class="dres__attempts">
-          @for (a of displayedAttempts(); track a.id) {
+          @for (a of attempts(); track a.id) {
             <div class="dres__attempt" [class.dres__attempt--ok]="a.correct">
               <app-hand-card [hand]="a.hand" />
               <div class="dres__attempt-info">
@@ -183,7 +193,7 @@
             </div>
           }
         </div>
-        @if (canLoadMore() && !onlyErrors()) {
+        @if (canLoadMore()) {
           <div class="dres__more">
             <button
               class="btn btn--ghost btn--sm"
@@ -195,7 +205,13 @@
           </div>
         }
       } @else if (!loadingHistory()) {
-        <p class="dres__empty">Nessuna mano nello storico per questo filtro.</p>
+        <p class="dres__empty">
+          {{
+            onlyErrors()
+              ? 'Nessun errore nello storico per questo filtro.'
+              : 'Nessuna mano nello storico per questo filtro.'
+          }}
+        </p>
       }
     } @else {
       <p class="dres__empty">

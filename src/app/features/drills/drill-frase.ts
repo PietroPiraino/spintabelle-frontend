@@ -52,6 +52,22 @@ export function testoProfondita(
 }
 
 /**
+ * Fin dove si arriva senza scegliere una profondità: a tre giocatori 25 big
+ * blind (`STACK_MAX_AUTOMATICO_3MAX` nel backend), in heads-up tutte.
+ * `null` = tutte.
+ */
+export function profonditaPredefinita(
+  formati: Iterable<string>,
+): string | null {
+  const f = [...formati];
+  const treMax = f.filter((x) => x.startsWith('spin')).length;
+  if (f.length && !treMax) return null;
+  return treMax === f.length && f.length
+    ? 'fino a 25 bb'
+    : 'fino a 25 bb a tre giocatori';
+}
+
+/**
  * Coda della frase che dipende dalla difficoltà. Riprende `DIFFICULTY_HINTS`.
  * ⚠️ STANDARD dice «fold compresi» dal 16/09/2026: prima diceva «escludendo i
  * fold scontati», ed era vero nel modo sbagliato — a un nodo di apertura il
@@ -72,8 +88,10 @@ export interface DatiFrase {
   mani: number;
   /** Etichette leggibili dei formati scelti (almeno uno: `canStart` lo esige). */
   formati: readonly string[];
-  /** Testo già composto da `testoProfondita`; `null` = tutte. */
+  /** Testo già composto da `testoProfondita`; `null` = nessuna scelta. */
   profondita: string | null;
+  /** Che cosa vale quando non si sceglie (vedi `profonditaPredefinita`). */
+  profonditaAutomatica?: string | null;
   posizioni: readonly string[];
   /** Etichette leggibili dei tipi di situazione; vuoto = tutte. */
   situazioni: readonly string[];
@@ -91,7 +109,9 @@ export interface DatiFrase {
 export function frasePreparazione(d: DatiFrase): string {
   const parti: string[] = [];
   parti.push(`Ti proporremo ${d.mani} mani di ${elenco(d.formati)}`);
-  parti.push(d.profondita ?? 'a qualsiasi profondità');
+  parti.push(
+    d.profondita ?? d.profonditaAutomatica ?? 'a qualsiasi profondità',
+  );
   parti.push(
     d.posizioni.length
       ? `da${d.posizioni.length === 1 ? 'l' : 'i'} ${elenco(d.posizioni)}`

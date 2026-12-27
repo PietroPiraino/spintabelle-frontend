@@ -311,7 +311,7 @@
           </dd>
           @if (d.riepilogo.uscite.perCassa.nonAttribuitoCent) {
             <!--
-              ⚠️ Si mostra SOLO se > 0, idioma di «senza incassante» sopra: e'
+              ⚠️ Si mostra SOLO se > 0, idioma di «senza incassante» sopra: è
               una coda di lavoro, non uno stato normale, e una riga sempre a
               zero smetterebbe di essere letta proprio quando conta.
             -->
@@ -1610,7 +1610,7 @@
             }
             <!-- ⚠️ `.row` e non il pulsante nudo: in un contenitore a colonna
                  un bottone figlio si stira a tutta larghezza (`align-items`
-                 vale `stretch`), ed e' il precedente gia' scritto per /live. -->
+                 vale `stretch`), ed è il precedente già scritto per /live. -->
             <div class="row cm__azioni">
               <button
                 type="button"
@@ -1980,8 +1980,8 @@
                 <!--
                   ⚠️ «Portafoglio» e non «Chi ha pagato»: questa tabella
                   MESCOLA entrate e uscite, quindi un'intestazione che segue il
-                  verso non e' possibile — e «chi ha pagato» su un incasso
-                  nomina l'abbonato, cioe' l'esatto contrario di quello che la
+                  verso non è possibile — e «chi ha pagato» su un incasso
+                  nomina l'abbonato, cioè l'esatto contrario di quello che la
                   cella mostra. ⚠️ E non «Cassa», che accanto a una colonna
                   «Come» in cui compare «Contanti» si legge come il metodo.
                 -->
@@ -2081,7 +2081,7 @@
             ⚠️⚠️ La cascata risponde alla domanda che l'owner si fa ogni mese,
             e il «da incassare» sta ACCANTO e non sotto: «residuo 1.202,33»
             letto da solo si legge come contante disponibile, mentre quel denaro
-            e' in parte ancora presso l'agente e in parte in mano ai giocatori.
+            è in parte ancora presso l'agente e in parte in mano ai giocatori.
           -->
           <section class="cm__gruppo">
             <h3 class="cm__h3">Il prestito</h3>
@@ -2094,7 +2094,7 @@
                 <dt>Capitale anticipato, al netto dei roll rientrati</dt>
                 <dd>{{ eur(s.banca.capitaleAnticipatoCent) }}</dd>
                 @if (s.banca.rientratoConVersamentiCent) {
-                  <dt class="cm__didi">gia' restituito con bonifici</dt>
+                  <dt class="cm__didi">già restituito con bonifici</dt>
                   <dd class="cm__didi">
                     {{ eur(-s.banca.rientratoConVersamentiCent) }}
                   </dd>
@@ -2126,9 +2126,9 @@
                 ⚠️ Sta ACCANTO al residuo e non sotto: «prestito residuo» letto
                 da solo si legge come contante disponibile.
               -->
-              <!-- ⚠️ Tutta la colonna sparisce se non c'e' niente fuori: un
-                   titolo con sotto una spiegazione e nessuna cifra e' rumore,
-                   ed e' lo stato normale finche' i roll non sono usciti. -->
+              <!-- ⚠️ Tutta la colonna sparisce se non c'è niente fuori: un
+                   titolo con sotto una spiegazione e nessuna cifra è rumore,
+                   ed è lo stato normale finché i roll non sono usciti. -->
               @if (
                 s.capitalePressoIGiocatoriCent ||
                 s.pressoAgenteCent ||
@@ -2177,21 +2177,21 @@
 
           <!--
             == 2. IL RIPARTO ===============================================
-            ⚠️ La colonna «in mano» accanto a «prelievo» non e' ridondanza: nel
+            ⚠️ La colonna «in mano» accanto a «prelievo» non è ridondanza: nel
             mese normale — quello in cui il socio non incassa nulla — il
-            prelievo calcolato e' 0,00 mentre il titolare ha centinaia di euro in
+            prelievo calcolato è 0,00 mentre il titolare ha centinaia di euro in
             tasca, e senza la prima colonna la riga sembra rotta.
           -->
           <section class="cm__gruppo">
             <h3 class="cm__h3">Il riparto, mese per mese</h3>
-            <!-- ⚠️⚠️ LA REGOLA VA SCRITTA: e' una decisione dell'owner, non
+            <!-- ⚠️⚠️ LA REGOLA VA SCRITTA: è una decisione dell'owner, non
                  un'evidenza. Senza questa riga, fra sei mesi la colonna del
                  prelievo sembra arbitraria a chiunque la legga, owner compreso. -->
             <p class="admin-nota">
               <strong>La regola:</strong> Exivezzz incassa per conto suo quello
               che incassa; tu prelevi la cifra che tiene in piedi la divisione
-              concordata; <strong>tutto il resto va al prestito</strong>. Cosi'
-              nessuno deve restituire denaro gia' incassato.
+              concordata; <strong>tutto il resto va al prestito</strong>. Così
+              nessuno deve restituire denaro già incassato.
             </p>
             @if (!s.riparti.length) {
               <p class="admin-nota">
@@ -2224,20 +2224,20 @@
                             </span>
                             @if (r.personaleCent) {
                               <span class="admin-table__sub">
-                                piu' {{ eur(r.personaleCent) }} di margine personale,
+                                più {{ eur(r.personaleCent) }} di margine personale,
                                 tuo e fuori dal riparto
                               </span>
                             }
                             @if (r.eccedenzaExivezzzCent) {
                               <span class="admin-table__sub cm__scarto">
                                 Exivezzz ha preso {{ eur(r.eccedenzaExivezzzCent) }}
-                                piu' della sua quota
+                                più della sua quota
                               </span>
                             }
                             @if (r.parziale) {
                               <span class="admin-table__sub cm__scarto">
                                 mese chiuso prima che PayPal e Skrill fossero
-                                spartiti: il prelievo del socio e' sottostimato
+                                spartiti: il prelievo del socio è sottostimato
                               </span>
                             }
                           </span>
@@ -2271,11 +2271,11 @@
 
           <!--
             == 3. QUANTO VI SPETTA ANCORA ==================================
-            ⚠️⚠️ LA FRASE IN FONDO E' PORTANTE. «Il profitto ripaga il debito»
+            ⚠️⚠️ LA FRASE IN FONDO È PORTANTE. «Il profitto ripaga il debito»
             non muove denaro: il prestito cala e l'utile non ritirato sale della
             stessa cifra, quindi il totale dovuto NON cambia. Senza dirlo, la
-            prima lettura e' «il debito scende ma non divento piu' ricco, quindi
-            e' rotto» — e sarebbe una lettura ragionevole.
+            prima lettura è «il debito scende ma non divento più ricco, quindi
+            è rotto» — e sarebbe una lettura ragionevole.
           -->
           <section class="cm__gruppo">
             <h3 class="cm__h3">Quanto vi spetta ancora</h3>
@@ -2288,24 +2288,24 @@
               <dd [class.is-perdita]="s.banca.utileNonRitiratoExivezzzCent < 0">
                 {{ eur(s.banca.utileNonRitiratoExivezzzCent) }}
               </dd>
-              <dt class="cm__didi">piu' il prestito ancora da rientrare</dt>
+              <dt class="cm__didi">più il prestito ancora da rientrare</dt>
               <dd class="cm__didi">{{ eur(s.banca.residuoCent) }}</dd>
               <dt class="cm__margine">Totale che la scuola deve ai due</dt>
               <dd class="cm__margine">{{ eur(s.creditoNonRiscossoCent) }}</dd>
             </dl>
             <p class="admin-nota">
               Quando il prestito scende, <strong>l'utile non ritirato sale della
-              stessa cifra</strong> e il totale non cambia: quei soldi sono gia'
+              stessa cifra</strong> e il totale non cambia: quei soldi sono già
               nelle tue mani, e imputarli al prestito invece che all'utile non ti
-              rende ne' piu' ricco ne' piu' povero. Quello che cambia e'
+              rende né più ricco né più povero. Quello che cambia è
               <strong>quanto puoi prelevare ogni mese</strong> — e il giorno in
-              cui il prestito arriva a zero, tutto quello che incassi e' utile.
+              cui il prestito arriva a zero, tutto quello che incassi è utile.
             </p>
             <p class="admin-nota">
               Nel saldo entrano i soli <strong>mesi chiusi</strong>: finora
               {{ s.mesiChiusi === 1 ? 'ne e\u2019 stato chiuso 1' : 'ne sono stati chiusi ' + s.mesiChiusi }}.
               Un roll dichiarato perso <strong>non</strong> riduce il prestito:
-              e' un costo che si divide come ogni altro.
+              è un costo che si divide come ogni altro.
             </p>
           </section>
 
@@ -2428,7 +2428,7 @@
             }
           </section>
           <!--
-            ⚠️ La tabella tecnica resta, ma CHIUSA: e' l'unico posto in cui
+            ⚠️ La tabella tecnica resta, ma CHIUSA: è l'unico posto in cui
             l'identita' «saldo di Pietro + saldo di Exivezzz = credito non
             riscosso» si vede, e serve a capire da dove escono i numeri sopra
             quando qualcosa non torna. ⚠️ Non ripete «compenso non ritirato»:
@@ -2440,11 +2440,11 @@
             <summary class="admin-modale__sum">Dettaglio dei saldi</summary>
             <div class="admin-modale__corpo">
               <p class="admin-nota">
-                Il modello sotto la scheda: quanto e' <strong>maturato</strong> a
-                ciascuno sui mesi chiusi, quanto denaro della scuola gli e'
+                Il modello sotto la scheda: quanto è <strong>maturato</strong> a
+                ciascuno sui mesi chiusi, quanto denaro della scuola gli è
                 <strong>passato per le mani</strong> (il capitale anticipato
-                conta col segno meno) e i versamenti. Il saldo e' la differenza,
-                e la somma dei due saldi e' il credito non riscosso.
+                conta col segno meno) e i versamenti. Il saldo è la differenza,
+                e la somma dei due saldi è il credito non riscosso.
               </p>
           <div class="admin-table__scroll">
             <table class="admin-table cm__rakeback cm__soci">
@@ -2523,7 +2523,7 @@
           </div>
               @if (s.provvisorio; as p) {
                 <p class="admin-nota">
-                  {{ p.etichetta }} e' ancora aperto e resta fuori dal saldo: a
+                  {{ p.etichetta }} è ancora aperto e resta fuori dal saldo: a
                   oggi maturano {{ eur(p.soci.pietro.maturatoCent) }} a Pietro e
                   {{ eur(p.soci.exivezzz.maturatoCent) }} a Exivezzz.
                 </p>
@@ -2967,7 +2967,7 @@
               l'etichetta della cassa: «A chi / da chi» non diceva a nessuno
               che cosa fosse (rilievo dell'owner, 11/09/2026), ed è la terza
               volta che in questa modale una parola fissa risulta falsa su
-              meta' dei casi.
+              metà dei casi.
             -->
             <label for="cm-contro">{{ etichettaControparte() }}</label>
             <input

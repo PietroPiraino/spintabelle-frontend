@@ -335,7 +335,7 @@
   &:focus-visible {
     // Mai un `rgba()` letterale: in Tramonto `--copper-500` è rosa.
     background: color-mix(in srgb, var(--copper-500) 10%, transparent);
-    color: var(--copper-600);
+    color: var(--copper-testo);
   }
 
   &:disabled {
@@ -413,7 +413,7 @@
 
   // Aspetta qualcuno: è l'unico tono che indica una coda da smaltire.
   &[data-tono='attesa'] {
-    color: var(--ember);
+    color: var(--copper-testo);
   }
 
   // Vivo, online, approvato.
@@ -424,7 +424,7 @@
   // Finito bene, ma non più attivo: un ordine consegnato non è un ordine nuovo,
   // e con lo stesso tono di «ricevuto» i due passi diventerebbero uno solo.
   &[data-tono='concluso'] {
-    color: var(--copper-600);
+    color: var(--copper-testo);
   }
 
   // Deciso in negativo: scartato, rifiutato, revocato, annullato.
@@ -579,7 +579,7 @@
 // riga, e un badge in più lì dentro si legge come un'etichetta positiva.
 // Stesso trattamento di `.admin-news__senza-copertina`.
 .admin-lessons__da-classificare {
-  color: var(--copper-600);
+  color: var(--copper-testo);
 }
 
 // ── La striscia dei totali, sopra un elenco ─────────────────────────────────

@@ -14,10 +14,10 @@ interface Lettera {
 
 /**
  * L'indice del glossario: TUTTE le definizioni in chiaro, raggruppate per
- * lettera. Non e' una scelta di stile: e' la pagina che risponde a «glossario
+ * lettera. Non è una scelta di stile: è la pagina che risponde a «glossario
  * poker» e «termini poker italiano», e il concorrente che la vince ha un
  * indice da 7.354 parole con le definizioni dentro (misurato 20/09/2026). Un
- * elenco di soli titoli sarebbe una pagina di link, cioe' niente.
+ * elenco di soli titoli sarebbe una pagina di link, cioè niente.
  */
 @Component({
   selector: 'app-glossario-list',
@@ -65,13 +65,13 @@ interface Lettera {
 
         <div class="seo-block__cta glossario__cta">
           <p>
-            Il glossario e' la porta d'ingresso: le
+            Il glossario è la porta d'ingresso: le
             <a routerLink="/guide">guide di strategia</a> spiegano come si
             mettono insieme questi concetti, e la
             <a routerLink="/guide/strategia-spin-and-go"
               >guida completa agli Spin &amp; Go</a
             >
-            e' il punto da cui partire.
+            è il punto da cui partire.
           </p>
         </div>
       </div>
@@ -86,7 +86,7 @@ interface Lettera {
       margin-bottom: 2rem;
     }
 
-    // Bersaglio di tocco dichiarato (44px): un elenco di lettere e' fatto di
+    // Bersaglio di tocco dichiarato (44px): un elenco di lettere è fatto di
     // bersagli piccoli per natura, e senza il minimo la riga sta sui 30px.
     .glossario__lettere a {
       display: inline-flex;
@@ -104,7 +104,7 @@ interface Lettera {
     }
 
     .glossario__lettere a:hover {
-      color: var(--copper-600);
+      color: var(--copper-testo);
       border-color: var(--copper-600);
     }
 
@@ -176,7 +176,7 @@ export class GlossarioListComponent {
   protected readonly lettere = raggruppaPerLettera(VOCI);
 
   constructor() {
-    // DefinedTermSet con dentro ogni voce: dice a Google che questa pagina e'
+    // DefinedTermSet con dentro ogni voce: dice a Google che questa pagina è
     // il contenitore del glossario. Title/description arrivano dai `data`
     // della rotta come per ogni pagina statica.
     this.seo.setJsonLd('ld-glossario-set', {
@@ -198,7 +198,7 @@ export class GlossarioListComponent {
 }
 
 /**
- * Gruppi per iniziale, ordinati con il collatore italiano cosi' «È» e «E»
+ * Gruppi per iniziale, ordinati con il collatore italiano così «È» e «E»
  * stanno insieme. Le cifre e i simboli finiscono sotto «#».
  */
 export function raggruppaPerLettera(voci: readonly Voce[]): Lettera[] {

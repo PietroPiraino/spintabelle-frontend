@@ -121,7 +121,7 @@ button.badge--tag {
   // in cui si nota di più. `color-mix` è l'idioma già in uso in dieci fogli.
   &:hover {
     border-color: var(--copper-500);
-    color: var(--copper-600);
+    color: var(--copper-testo);
     background: color-mix(in srgb, var(--copper-500) 8%, transparent);
     box-shadow: 0 0 10px color-mix(in srgb, var(--copper-500) 25%, transparent);
   }
@@ -136,7 +136,7 @@ button.badge--tag {
   // /lezioni da 0,719 a 0,007 non è un dettaglio, è il difetto principale.
   &.is-active {
     border-color: var(--copper-500);
-    color: var(--copper-600);
+    color: var(--copper-testo);
     background: color-mix(in srgb, var(--copper-500) 20%, transparent);
     box-shadow:
       inset 0 0 0 1px var(--copper-500),
@@ -195,7 +195,7 @@ button.badge--tag {
 
 // ♥ e ♦ nel caldo del brand, come nel divisore vivo.
 .suit-divider__caldo {
-  color: var(--copper-600);
+  color: var(--copper-testo);
 }
 
 // ── La pillola di STATO delle pagine pubbliche: `.pill-stato` ────────────────
@@ -240,7 +240,7 @@ button.badge--tag {
 }
 
 .pill-stato--ok {
-  color: var(--felt);
+  color: var(--felt-testo);
 }
 
 .pill-stato--wait {
@@ -250,7 +250,7 @@ button.badge--tag {
 // Rame da testo per la parola, rame pieno per il pallino: è lo stesso accento
 // dei bottoni primari.
 .pill-stato--todo {
-  color: var(--copper-600);
+  color: var(--copper-testo);
 
   &::before {
     background: var(--copper-400);

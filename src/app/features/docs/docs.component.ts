@@ -80,7 +80,7 @@ export class DocsComponent {
     },
     {
       q: 'I materiali sono compresi nell’abbonamento?',
-      a: "Alcuni sono aperti a tutti gli iscritti, altri riservati agli abbonati, e ognuno riporta il proprio livello. Quelli riservati restano visibili nell'elenco, così si vede sempre cosa contiene la libreria.",
+      a: "Alcuni sono aperti a tutti gli iscritti, gli altri sono riservati agli abbonati, e su ognuno è scritto. Quelli riservati restano visibili nell'elenco, così si vede sempre cosa contiene la libreria.",
     },
     {
       q: 'Posso condividere i file scaricati?',

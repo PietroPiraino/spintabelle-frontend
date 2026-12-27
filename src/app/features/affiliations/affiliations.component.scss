@@ -228,7 +228,7 @@
   }
 
   &[data-voce='tracciate'] strong {
-    color: var(--felt);
+    color: var(--felt-testo);
   }
 
   &[data-voce='verifica'] strong {
@@ -236,7 +236,7 @@
   }
 
   &[data-voce='completare'] strong {
-    color: var(--copper-600);
+    color: var(--copper-testo);
   }
 }
 
@@ -449,7 +449,7 @@
   font-size: 0.92rem;
   font-weight: 600;
   line-height: 1.35;
-  color: var(--copper-600);
+  color: var(--copper-testo);
 }
 
 // Fiche in CSS puro: stesso linguaggio di `.header__points-coin` (nucleo oro +

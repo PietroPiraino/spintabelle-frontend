@@ -185,7 +185,10 @@ export function formattaDelta(puntiPercentuali: number): string {
 
 /** Un intero con il separatore delle migliaia italiano: 150000 → «150.000». */
 export function formattaIntero(n: number): string {
-  return new Intl.NumberFormat('it-IT', { maximumFractionDigits: 0 }).format(n);
+  return new Intl.NumberFormat('it-IT', {
+    maximumFractionDigits: 0,
+    useGrouping: true,
+  }).format(n);
 }
 
 /**

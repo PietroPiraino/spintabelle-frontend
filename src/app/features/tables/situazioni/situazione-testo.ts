@@ -31,6 +31,9 @@ const pct = (x: number) => formatFreq(x);
 /** EV col segno, ma uno zero senza segno: «+0,00» si legge come un errore. */
 const ev = (x: number) => formatEv(x).replace(/^[+−]0,00$/, '0,00');
 
+/** «1 mano», «12 mani». */
+const quante = (n: number): string => (n === 1 ? '1 mano' : `${n} mani`);
+
 /** «va all-in», «rilancia a 2 bb», «limpa», «chiama», «checka», «passa». */
 function verbo(a: AzioneStat, controAllIn: boolean): string {
   switch (a.tipo) {
@@ -124,7 +127,7 @@ export function paragrafiSituazione(
   // 2. Un paragrafo per ogni azione che non e' il fold
   for (const a of nonFold) {
     const top = a.maniPure.slice(0, 4);
-    const testa = `${iniziale(nome(a, controAllIn))} copre il ${pct(a.quotaCombo)} delle 1.326 combinazioni: ${a.maniDominanti} mani su 169 lo scelgono più spesso di ogni altra azione.`;
+    const testa = `${iniziale(nome(a, controAllIn))} copre il ${pct(a.quotaCombo)} delle 1.326 combinazioni: ${quante(a.maniDominanti)} su 169 lo ${a.maniDominanti === 1 ? 'sceglie' : 'scelgono'} più spesso di ogni altra azione.`;
     if (!a.maniPure.length) {
       out.push(`${testa} Nessuna mano lo fa in modo puro: compare solo nelle strategie miste, cioè in mani che alternano due azioni con frequenze precise.`);
       continue;
@@ -137,7 +140,7 @@ export function paragrafiSituazione(
   // 3. Il fold
   if (fold && fold.quotaCombo >= 0.0005) {
     out.push(
-      `Il fold copre il ${pct(fold.quotaCombo)} delle combinazioni ed è l’azione più frequente per ${fold.maniDominanti} mani su 169. ${
+      `Il fold copre il ${pct(fold.quotaCombo)} delle combinazioni ed è l’azione più frequente per ${quante(fold.maniDominanti)} su 169. ${
         controAllIn
           ? 'Davanti a un all-in il fold vale esattamente zero, mentre la chiamata vale l’equity della mano contro il range di chi ha spinto meno la puntata da pareggiare: le mani passate sono quelle sotto la soglia di equity che le pot odds richiedono.'
           : 'A piatto non aperto il fold vale zero per definizione: ogni mano giocata deve valere più di zero contro i range di risposta degli avversari, e quelle che non ci arrivano si passano.'
@@ -154,7 +157,11 @@ export function paragrafiSituazione(
         .join(', ')})`;
     });
     out.push(
-      `${st.maniMiste.length} mani hanno una strategia mista, cioè si giocano in due modi con frequenze precise: per esempio ${elenco(esempi)}. Non è indecisione del solver: è ciò che rende la strategia non sfruttabile, perché nessuna mano dichiara da sola quale azione porta. A un tavolo vero si può semplificare scegliendo l’azione più frequente, con una perdita di EV quasi sempre trascurabile.`,
+      `${
+        st.maniMiste.length === 1
+          ? `Una sola mano ha una strategia mista, cioè si gioca in due modi con frequenze precise: ${esempi[0]}.`
+          : `${st.maniMiste.length} mani hanno una strategia mista, cioè si giocano in due modi con frequenze precise: per esempio ${elenco(esempi)}.`
+      } Non è indecisione del solver: è ciò che rende la strategia non sfruttabile, perché nessuna mano dichiara da sola quale azione porta. A un tavolo vero si può semplificare scegliendo l’azione più frequente, con una perdita di EV quasi sempre trascurabile.`,
     );
   }
 
@@ -165,14 +172,22 @@ export function paragrafiSituazione(
     const giocate = st.confine.giocate.map((m) => `${m.mano} (${nomeDi(m.azione)}, ${ev(m.ev)} bb)`);
     const passate = st.confine.passate.map((m) => `${m.mano} (${nomeDi(m.azione)} varrebbe ${ev(m.ev)} bb)`);
     out.push(
-      `Il confine fra giocare e passare: le mani più deboli che si giocano ancora sono ${elenco(giocate)}; le più forti che si passano sono ${elenco(passate)}. In tutto ${st.confine.quante} mani stanno entro ${formatBb(SOGLIA_CONFINE)} big blind da quel confine, e sono quelle che una lettura dell’avversario può spostare da un lato o dall’altro: le mani lontane dal confine si giocano allo stesso modo contro chiunque.`,
+      `Il confine fra giocare e passare: le mani più deboli che si giocano ancora sono ${elenco(giocate)}; le più forti che si passano sono ${elenco(passate)}. ${
+        st.confine.quante === 1
+          ? `Una sola mano sta entro ${formatBb(SOGLIA_CONFINE)} big blind da quel confine, ed è quella che una lettura dell’avversario può spostare`
+          : `In tutto ${st.confine.quante} mani stanno entro ${formatBb(SOGLIA_CONFINE)} big blind da quel confine, e sono quelle che una lettura dell’avversario può spostare`
+      } da un lato o dall’altro: le mani lontane dal confine si giocano allo stesso modo contro chiunque.`,
     );
   }
 
   // 6. Le mani non raggiunte
   if (st.nonRaggiunte > 0) {
     out.push(
-      `${st.nonRaggiunte} mani non arrivano mai a questo nodo: chi le aveva le ha già passate, rilanciate o spinte in una decisione precedente, quindi la griglia le mostra spente. Non è una difficoltà: è una mano che qui non si può avere.`,
+      `${
+        st.nonRaggiunte === 1
+          ? 'Una mano non arriva mai a questo nodo: chi l’aveva l’ha già passata, rilanciata o spinta in una decisione precedente, quindi la griglia la mostra spenta.'
+          : `${st.nonRaggiunte} mani non arrivano mai a questo nodo: chi le aveva le ha già passate, rilanciate o spinte in una decisione precedente, quindi la griglia le mostra spente.`
+      } Non è una difficoltà: è una mano che qui non si può avere.`,
     );
   }
 
@@ -207,7 +222,7 @@ export function faqSituazione(s: Situazione, node: PreflopNode, st: Statistiche)
   if (controAllIn && call && call.quotaCombo >= 0.0005) {
     out.push({
       q: `Quante mani chiamano l’all-in ${pos === 'big blind' ? 'dal big blind' : 'dallo small blind'} a ${bb} big blind?`,
-      a: `La chiamata copre il ${pct(call.quotaCombo)} delle combinazioni, ${call.maniDominanti} mani su 169. Sembrano tante perché una parte delle fiches è già nel piatto: le pot odds richiedono meno equity di quanta ne suggerisca l’istinto, e il fold vale zero.`,
+      a: `La chiamata copre il ${pct(call.quotaCombo)} delle combinazioni, ${quante(call.maniDominanti)} su 169. Sembrano tante perché una parte delle fiches è già nel piatto: le pot odds richiedono meno equity di quanta ne suggerisca l’istinto, e il fold vale zero.`,
     });
   }
   if (fold) {

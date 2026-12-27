@@ -77,10 +77,10 @@ export class DrillRunnerComponent {
   });
 
   constructor() {
-    // ingresso diretto senza sessione → torna alla configurazione
+    // niente da giocare (ingresso diretto, o ritorno dopo «Termina») → configurazione
     effect(() => {
       const phase = this.drill.phase();
-      if (phase === 'idle' && !this.drill.config() && !this.drill.errorMsg()) {
+      if (phase === 'idle' && !this.drill.errorMsg()) {
         untracked(() =>
           this.router.navigate(['/allenamento'], { replaceUrl: true }),
         );
@@ -128,9 +128,11 @@ export class DrillRunnerComponent {
   }
 
   protected onQuit(): void {
-    const id = this.drill.sessionId();
-    if (id) this.drill.endSession(id).subscribe({ error: () => undefined });
-    void this.router.navigate(['/allenamento/risultati']);
+    // Prima si lascia la pagina: azzerando lo stato qui, la guardia sull'ingresso
+    // senza sessione porterebbe alla configurazione invece che ai risultati.
+    void this.router
+      .navigate(['/allenamento/risultati'], { replaceUrl: true })
+      .then(() => this.drill.termina());
   }
 
   protected backToConfig(): void {

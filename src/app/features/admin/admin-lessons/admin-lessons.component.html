@@ -64,7 +64,7 @@
             <tr>
               <th scope="col" class="admin-table__c-primo">Lezione</th>
               <th scope="col" class="admin-table__solo-largo">Categoria</th>
-              <th scope="col">Tier</th>
+              <th scope="col">Argomento</th>
               <th scope="col" class="admin-table__solo-largo">Data video</th>
               <th scope="col" class="admin-table__c-ultimo">
                 <span class="visually-hidden">Azioni</span>
@@ -104,9 +104,9 @@
                 </td>
                 <td>
                   @if (lesson.stakes === 'HIGH') {
-                    <span class="badge badge--premium">High</span>
+                    <span class="badge">High</span>
                   } @else {
-                    <span class="badge badge--free">Low</span>
+                    <span class="badge">Low</span>
                   }
                   @if (lesson.visibility === 'USER') {
                     <span class="badge badge--tag">Gratis</span>
