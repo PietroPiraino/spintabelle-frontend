@@ -26,8 +26,8 @@ const CAMERA_FOV = 38;
 const MEZZA_APERTURA = Math.tan((CAMERA_FOV * Math.PI) / 360);
 
 /**
- * Hero 3D: la mano del "fish" (sette e quattro di fiori, come nel logo) davanti
- * a quelle coperte dei due avversari. Three.js è importato dinamicamente (chunk lazy) solo se
+ * Hero 3D: la mano del "fish" (sette e quattro di fiori, come nel logo)
+ * fluttua sul tavolo. Three.js è importato dinamicamente (chunk lazy) solo se
  * il contesto lo consente; sotto il canvas c'è sempre un fallback CSS.
  *
  * ⚠️ Le carte non passano MAI dietro al testo: il posto lo calcola `disponi()`
@@ -78,7 +78,7 @@ export class Hero3dComponent implements OnDestroy {
     }
   }
 
-  /** Il pesce sul dorso. Se non arriva, al suo posto c'è un fiori. */
+  /** Il pesce al centro del quattro. Se non arriva, la carta resta senza. */
   private async caricaPesce(): Promise<HTMLImageElement | null> {
     const img = new Image();
     img.src = '/home/pesce-carta.webp';
@@ -406,7 +406,6 @@ export class Hero3dComponent implements OnDestroy {
         0,
       );
       mano.gruppo.scale.setScalar(posto.scala * unita);
-      mano.soloMano(posto.modo === 'stretto');
       if (fermo) disegna(60);
     };
     resize();

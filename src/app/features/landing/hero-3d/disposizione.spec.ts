@@ -9,7 +9,7 @@ const misure = (larghezza: number, altezza: number, testo: Misure['testo'], fine
 });
 const lati = (m: Misure) => {
   const p = disponi(m);
-  const i = INGOMBRO[p.modo];
+  const i = INGOMBRO;
   return {
     ...p,
     sx: p.cx - i.x * p.scala,
@@ -58,8 +58,8 @@ describe('disposizione delle carte nella home', () => {
 
   it('passa alla mano sola quando a destra non c’è posto', () => {
     const testo = { left: 20, top: 200, right: 640, bottom: 640 };
-    expect(disponi(misure(640 + 36 + SPAZIO_MINIMO + 11, 800, testo)).modo).toBe('stretto');
-    expect(disponi(misure(640 + 36 + SPAZIO_MINIMO + 13, 800, testo)).modo).toBe('ampio');
+    expect(disponi(misure(640 + 36 + SPAZIO_MINIMO + 35, 800, testo)).modo).toBe('stretto');
+    expect(disponi(misure(640 + 36 + SPAZIO_MINIMO + 37, 800, testo)).modo).toBe('ampio');
   });
 
   it('la polvere quasi sparisce dietro al testo e torna piena lontano', () => {

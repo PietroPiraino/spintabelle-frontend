@@ -19,7 +19,7 @@ export interface Misure {
 }
 
 export interface Posto {
-  /** `ampio` = tutte le carte a destra del testo; `stretto` = la mano sola, sopra il titolo. */
+  /** `ampio` = a destra del testo; `stretto` = sopra il titolo. */
   modo: 'ampio' | 'stretto';
   /** Centro del gruppo e pixel per unità di scena. */
   cx: number;
@@ -31,24 +31,21 @@ export interface Posto {
  * Mezzo ingombro del gruppo in unità di scena, dal centro, coi movimenti già
  * dentro (galleggiamento, inclinazione, prospettiva).
  */
-export const INGOMBRO = {
-  ampio: { x: 3.95, y: 4.1 },
-  stretto: { x: 2.85, y: 2.5 },
-} as const;
+export const INGOMBRO = { x: 2.27, y: 1.98 };
 
 /** Sotto questa larghezza libera a destra del testo si passa allo `stretto`. */
 export const SPAZIO_MINIMO = 300;
 const ARIA = 36;
 
 export function disponi(m: Misure): Posto {
+  const { x, y } = INGOMBRO;
   const sinistra = m.testo.right + ARIA;
-  const destra = Math.min(m.larghezza - 12, m.fineContenuto + 70);
+  const destra = Math.min(m.larghezza - 36, m.fineContenuto + 70);
   if (destra - sinistra >= SPAZIO_MINIMO) {
-    const { x, y } = INGOMBRO.ampio;
     const scala = Math.min(
       (destra - sinistra) / (2 * x),
       (m.altezza - 24) / (2 * y),
-      92,
+      104,
     );
     return {
       modo: 'ampio',
@@ -61,10 +58,9 @@ export function disponi(m: Misure): Posto {
   // Sul telefono il testo è largo quanto lo schermo: la mano sta nell'angolo in
   // alto a destra, sopra il titolo e accanto all'occhiello. Il posto glielo
   // lascia il `padding-top` di `.hero__inner`.
-  const { x, y } = INGOMBRO.stretto;
   const libera = m.occhiello.bottom - 4;
   const larga = m.larghezza - m.occhiello.right - 18;
-  const scala = Math.min(Math.max(libera - 8, 90) / (2 * y), larga / (2 * x), 52);
+  const scala = Math.min(Math.max(libera - 8, 90) / (2 * y), larga / (2 * x), 66);
   return {
     modo: 'stretto',
     cx: m.larghezza - 8 - scala * x,
