@@ -2847,6 +2847,83 @@ describe('AdminConteggiMensiliComponent', () => {
     http.expectNone(`${API}/admin/conteggi/mesi/m1/rakeback`);
   });
 
+  describe('i numeri scritti e non salvati (27/12/2026)', () => {
+    type Prova = {
+      scriviRake: (id: string, v: string) => void;
+      bozza: { (): Record<string, { rake: string }> };
+      applica: (d: DettaglioMese) => void;
+      puoUscire: () => boolean | Promise<boolean>;
+      primaDiChiudere: (e: Event) => void;
+    };
+    const comp = () => fixture.componentInstance as unknown as Prova;
+    const bottone = (t: string) =>
+      [...fixture.nativeElement.querySelectorAll('button')].find(
+        (b: HTMLButtonElement) => b.textContent?.trim() === t,
+      ) as HTMLButtonElement;
+
+    beforeEach(async () => {
+      await avvia(dettaglio([riga()]));
+      await vaiA('Rakeback');
+    });
+
+    it('la barra dice QUANTE righe, e resta ferma in fondo solo quando serve', async () => {
+      const barra = () =>
+        fixture.nativeElement.querySelector('.cm__azioni--ferma') as HTMLElement;
+      expect(barra()).toBeNull();
+      comp().scriviRake('c1', '999,99');
+      await stabilizza();
+      expect(barra().textContent).toContain('1 riga da salvare');
+      expect(getComputedStyle(barra()).position).toBe('sticky');
+    });
+
+    it('⚠️ un altro salvataggio sullo stesso mese NON butta via la colonna', async () => {
+      comp().scriviRake('c1', '999,99');
+      await stabilizza();
+      // È quello che succede registrando una spesa dall'altra scheda.
+      comp().applica(dettaglio([riga()]));
+      expect(comp().bozza()['c1'].rake).toBe('999,99');
+    });
+
+    it('cambiando mese la colonna si riscrive', async () => {
+      comp().scriviRake('c1', '999,99');
+      comp().applica(dettaglio([riga()], { mese: mese({ id: 'm2' }) }));
+      expect(comp().bozza()['c1'].rake).toBe('7572,48');
+    });
+
+    it('senza niente da salvare si esce e basta', () => {
+      expect(comp().puoUscire()).toBe(true);
+      const e = new Event('beforeunload', { cancelable: true });
+      comp().primaDiChiudere(e);
+      expect(e.defaultPrevented).toBeFalse();
+    });
+
+    it('⚠️ uscendo dalla sezione lo chiede, e «Resta qui» tiene i numeri', async () => {
+      comp().scriviRake('c1', '999,99');
+      await stabilizza();
+      const e = new Event('beforeunload', { cancelable: true });
+      comp().primaDiChiudere(e);
+      expect(e.defaultPrevented).toBeTrue();
+
+      const risposta = comp().puoUscire();
+      await stabilizza();
+      expect(testo()).toContain('1 riga di rakeback');
+      bottone('Resta qui').click();
+      expect(await risposta).toBeFalse();
+      await stabilizza();
+      expect(fixture.nativeElement.querySelector('dialog')).toBeNull();
+      expect(comp().bozza()['c1'].rake).toBe('999,99');
+    });
+
+    it('«Esci senza salvare» lascia andare', async () => {
+      comp().scriviRake('c1', '999,99');
+      await stabilizza();
+      const risposta = comp().puoUscire();
+      await stabilizza();
+      bottone('Esci senza salvare').click();
+      expect(await risposta).toBeTrue();
+    });
+  });
+
   // ── Il deep-link `?mese=&vista=` dalla Panoramica ────────────────────────
 
   describe('il deep-link ?mese=&vista=', () => {

@@ -21,6 +21,23 @@
   grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
 }
 
+// ── «Oggi»: l'icona in testa alla riga ─────────────────────────────────────
+// La riga condivisa manda le icone in fondo (`margin-left: auto`, è la freccia);
+// quella che dice di cosa si parla sta all'inizio.
+.admin-dafare__voce .pan__icona {
+  margin-left: 0;
+}
+
+.pan__riprova {
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
 // ── Il mese contabile: colonne da 260px ─────────────────────────────────────
 // ⚠️ 260 e non i 200 della griglia base, misurato a 1440 il 13/09/2026 (sera):
 // con sei tessere su CINQUE colonne da ~200px ogni etichetta andava su due

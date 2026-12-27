@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   HostListener,
+  computed,
   inject,
   signal,
 } from '@angular/core';
@@ -88,8 +89,17 @@ export class AdminComponent {
         return this.pending.canale();
       case 'registrazioni':
         return this.pending.registrazioni();
+      case 'ordini':
+        return this.pending.ordini();
     }
   }
+
+  /** Da telefono il menu è chiuso: il puntino dice che dentro c'è una coda. */
+  protected readonly qualcosaInAttesa = computed(() =>
+    ADMIN_NAV.some((g) =>
+      g.items.some((v) => !!v.badge && (this.badgeCount(v.badge) ?? 0) > 0),
+    ),
+  );
 
   // chiude il pannello mobile cliccando fuori da sidebar e toggle
   @HostListener('document:click', ['$event'])

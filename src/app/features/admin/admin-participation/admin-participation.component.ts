@@ -63,6 +63,23 @@ export class AdminParticipationComponent {
   private readonly lessonsApi = inject(LessonsService);
 
   protected readonly sessions = signal<LiveSession[] | null>(null);
+  /** Presenti e minuti medi per sessione; `null` = non letti (o non riusciti). */
+  private readonly riepiloghi = signal<Map<
+    string,
+    { presenti: number; mediaMinuti: number }
+  > | null>(null);
+
+  /** ⚠️ Letti ma senza riga = nessuno è entrato: 0, non «non lo so». */
+  protected presentiDi(id: string): number | null {
+    const m = this.riepiloghi();
+    return m ? (m.get(id)?.presenti ?? 0) : null;
+  }
+
+  /** La media di nessuno non esiste: resta un trattino. */
+  protected minutiDi(id: string): number | null {
+    return this.riepiloghi()?.get(id)?.mediaMinuti ?? null;
+  }
+
   protected readonly listLoading = signal(false);
   protected readonly listError = signal<string | null>(null);
 
@@ -233,6 +250,12 @@ export class AdminParticipationComponent {
   private load(): void {
     this.listLoading.set(true);
     this.listError.set(null);
+    // Best-effort: senza questi due numeri l'elenco vale lo stesso.
+    this.liveApi.presenze().subscribe({
+      next: (righe) =>
+        this.riepiloghi.set(new Map(righe.map((r) => [r.sessionId, r]))),
+      error: () => this.riepiloghi.set(null),
+    });
     this.liveApi.getSessions(true).subscribe({
       next: (sessions) => {
         this.sessions.set(sessions);

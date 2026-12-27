@@ -4,6 +4,7 @@ import { AffiliationsService } from './affiliations.service';
 import { CanaleService } from './canale.service';
 import { LiveService } from './live.service';
 import { NewsService } from './news.service';
+import { ShopService } from './shop.service';
 import { SubscriptionsService } from './subscriptions.service';
 
 /**
@@ -26,6 +27,7 @@ export class AdminPendingService {
   private readonly subscriptionsApi = inject(SubscriptionsService);
   private readonly canaleApi = inject(CanaleService);
   private readonly liveApi = inject(LiveService);
+  private readonly shopApi = inject(ShopService);
 
   readonly richieste = signal<number | null>(null);
   readonly affiliazioni = signal<number | null>(null);
@@ -37,6 +39,8 @@ export class AdminPendingService {
   readonly canale = signal<number | null>(null);
   /** Registrazioni non riuscite dell'ultima settimana. */
   readonly registrazioni = signal<number | null>(null);
+  /** Ordini del Negozio ricevuti e non ancora spediti. */
+  readonly ordini = signal<number | null>(null);
 
   /** Istante dell'ultimo refresh non forzato partito davvero. */
   private lastRefresh = 0;
@@ -80,6 +84,10 @@ export class AdminPendingService {
     this.liveApi.pendingCount().subscribe({
       next: (res) => this.registrazioni.set(res.registrazioniFallite),
       error: () => this.registrazioni.set(null),
+    });
+    this.shopApi.listOrders({ status: 'RICEVUTO', page: 1, limit: 1 }).subscribe({
+      next: (page) => this.ordini.set(page.total),
+      error: () => this.ordini.set(null),
     });
   }
 }

@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard, guestGuard, roleGuard } from './core/guards/auth.guard';
+import type { AdminConteggiMensiliComponent } from './features/admin/admin-conteggi-mensili/admin-conteggi-mensili.component';
 import { adminTabCompatGuard } from './features/admin/admin-tab-compat.guard';
 import { nodoSituazioneResolver } from './features/tables/situazioni/situazioni.resolver';
 
@@ -624,6 +625,8 @@ export const routes: Routes = [
           import(
             './features/admin/admin-conteggi-mensili/admin-conteggi-mensili.component'
           ).then((m) => m.AdminConteggiMensiliComponent),
+        // Chiede prima di buttare via i numeri scritti e non salvati.
+        canDeactivate: [(c: AdminConteggiMensiliComponent) => c.puoUscire()],
         title: 'Admin · Conteggi mensili — Best Fish Forever',
       },
       {

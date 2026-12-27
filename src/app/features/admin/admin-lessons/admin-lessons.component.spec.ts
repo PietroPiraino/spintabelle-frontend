@@ -295,6 +295,24 @@ describe('AdminLessonsComponent (pager + errori espliciti)', () => {
     expect(el.textContent).toContain('Pagina 2 di 2');
   });
 
+  it('la ricerca la fa il server e riparte da pagina 1', async () => {
+    http.expectOne(isList).flush(pageOf([lessonOf('a')], 1, 1));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const campo = el.querySelector<HTMLInputElement>('input[type="search"]')!;
+    campo.value = '  river ';
+    campo.dispatchEvent(new Event('input'));
+    await new Promise((r) => setTimeout(r, 350));
+    const req = http.expectOne(isList);
+    expect(req.request.params.get('q')).toBe('river');
+    expect(req.request.params.get('page')).toBe('1');
+    req.flush(pageOf([], 1, 0));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Nessuna lezione con questa ricerca');
+  });
+
   it('un errore di caricamento è mostrato, non mascherato da "Nessuna lezione"', async () => {
     http
       .expectOne(isList)

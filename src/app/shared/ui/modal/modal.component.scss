@@ -98,6 +98,9 @@
   padding-bottom: max(0.8rem, env(safe-area-inset-bottom));
   border-top: 1px solid var(--line);
   background: var(--surface-1);
+  // La scatola è arrotondata ma non taglia i figli: senza, i due angoli in
+  // basso restano quadrati.
+  border-radius: 0 0 var(--radius) var(--radius);
 
   // ⚠️ Senza contenuto proiettato non deve restare NÉ la fascia NÉ il filetto,
   // o le due modali che esistono già — che le azioni ce l'hanno dentro i propri
@@ -222,6 +225,10 @@
     height: 100dvh;
     max-height: 100dvh;
     border: 0;
+    border-radius: 0;
+  }
+
+  .mo__piede {
     border-radius: 0;
   }
 }

@@ -96,7 +96,7 @@
                 <select
                   class="input admin-barra__campo"
                   aria-label="Mese contabile"
-                  (change)="scegliMese($any($event.target).value)"
+                  (change)="cambiaMese($any($event.target))"
                 >
                   @for (m of elenco; track m.id) {
                     <option [value]="m.id" [selected]="m.id === mese()?.id">
@@ -947,7 +947,11 @@
             non uno per cella — il calcolo del rakeback vive solo sul server.
           -->
           @if (d.mese.stato === 'APERTO') {
-            <div class="row cm__azioni">
+            <!--
+              Con qualcosa da salvare la barra resta FERMA in fondo allo schermo:
+              da telefono il pulsante stava a 5.000px dal primo campo.
+            -->
+            <div class="row cm__azioni" [class.cm__azioni--ferma]="sporcoRakeback()">
               <button
                 type="button"
                 class="btn btn--primary btn--sm"
@@ -957,9 +961,7 @@
                 {{ salvando() ? 'Salvo…' : 'Salva la colonna' }}
               </button>
               @if (sporcoRakeback()) {
-                <span class="admin-nota">
-                  Ci sono modifiche non salvate.
-                </span>
+                <span class="admin-nota" role="status">{{ testoDaSalvare() }}</span>
               }
             </div>
             <!--
@@ -4431,6 +4433,31 @@
           }
         </div>
       </details>
+    </div>
+  </app-modal>
+}
+
+@if (uscita(); as u) {
+  <app-modal titolo="Ci sono numeri non salvati" taglia="stretta" (chiusa)="u.rispondi(false)">
+    <p>
+      Uscendo adesso perdi: <strong>{{ daSalvare().join(', ') }}</strong>.
+    </p>
+    <div class="row admin-panel__actions admin-modale__piede" moPiede>
+      <button
+        type="button"
+        class="btn btn--ghost btn--sm"
+        (click)="u.rispondi(true)"
+      >
+        Esci senza salvare
+      </button>
+      <button
+        type="button"
+        class="btn btn--primary btn--sm"
+        autofocus
+        (click)="u.rispondi(false)"
+      >
+        Resta qui
+      </button>
     </div>
   </app-modal>
 }

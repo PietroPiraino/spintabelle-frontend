@@ -31,6 +31,15 @@ describe('AdminPendingService', () => {
   /** SESTA: le registrazioni di live non riuscite. */
   const isRegistrazioni = (r: { url: string }) =>
     r.url === `${API}/live/pending-count`;
+  /** SETTIMA: gli ordini del Negozio da spedire. */
+  const isOrdini = (r: { url: string }) => r.url === `${API}/admin/shop/orders`;
+
+  /** ⚠️ Si contano i soli RICEVUTI: gli spediti non aspettano niente. */
+  const rispondiOrdini = (total: number) => {
+    const req = http.expectOne(isOrdini);
+    expect(req.request.params.get('status')).toBe('RICEVUTO');
+    req.flush({ items: [], total, page: 1, limit: 1, totalPages: 1 });
+  };
 
   beforeEach(() => {
     TestBed.configureTestingModule({
@@ -57,11 +66,13 @@ describe('AdminPendingService', () => {
     http.expectOne(isSegnalazioni).flush({ count: 3 });
     http.expectOne(isCanale).flush({ inAttesa: 1 });
     http.expectOne(isRegistrazioni).flush({ registrazioniFallite: 2 });
+    rispondiOrdini(4);
 
     expect(service.richieste()).toBe(7);
     expect(service.affiliazioni()).toBe(2);
     expect(service.redazione()).toBe(3);
     expect(service.registrazioni()).toBe(2);
+    expect(service.ordini()).toBe(4);
   });
 
   it('il min-interval assorbe i refresh ravvicinati; force li scavalca', () => {
@@ -74,6 +85,7 @@ describe('AdminPendingService', () => {
     http.expectOne(isSegnalazioni).flush({ count: 0 });
     http.expectOne(isCanale).flush({ inAttesa: 0 });
     http.expectOne(isRegistrazioni).flush({ registrazioniFallite: 0 });
+    rispondiOrdini(0);
 
     // la shell chiama refresh() a ogni cambio sezione: senza il freno ogni
     // click farebbe tre chiamate — qui NON deve partire nulla
@@ -92,6 +104,7 @@ describe('AdminPendingService', () => {
     http.expectOne(isSegnalazioni).flush({ count: 5 });
     http.expectOne(isCanale).flush({ inAttesa: 1 });
     http.expectOne(isRegistrazioni).flush({ registrazioniFallite: 2 });
+    rispondiOrdini(4);
     expect(service.richieste()).toBe(4);
     expect(service.redazione()).toBe(5);
   });
@@ -110,6 +123,7 @@ describe('AdminPendingService', () => {
     http.expectOne(isSegnalazioni).flush({ count: 5 });
     http.expectOne(isCanale).flush({ inAttesa: 1 });
     http.expectOne(isRegistrazioni).flush({ registrazioniFallite: 2 });
+    rispondiOrdini(4);
     expect(service.richieste()).toBe(7);
     expect(service.redazione()).toBe(5);
 
@@ -125,6 +139,7 @@ describe('AdminPendingService', () => {
     http.expectOne(isSegnalazioni).flush({ count: 4 });
     http.expectOne(isCanale).flush({ inAttesa: 1 });
     http.expectOne(isRegistrazioni).flush({ registrazioniFallite: 2 });
+    rispondiOrdini(4);
 
     expect(service.richieste()).toBeNull();
     // I vicini sani non vengono trascinati giù: i conteggi sono indipendenti.

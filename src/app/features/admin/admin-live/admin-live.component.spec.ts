@@ -588,3 +588,115 @@ describe('AdminLiveComponent — registrazione non riuscita', () => {
     http.verify();
   });
 });
+
+describe('AdminLiveComponent — programmare più sessioni (27/12/2026)', () => {
+  let fixture: ComponentFixture<AdminLiveComponent>;
+  let http: HttpTestingController;
+  let el: HTMLElement;
+
+  const base = readySession({
+    id: 's7',
+    title: 'Jinwoosung • Heads-up',
+    startsAt: '2099-01-10T20:00:00.000Z',
+    durationMin: 75,
+    recordingState: 'NONE',
+    hostUserId: 'u-jin',
+  });
+
+  beforeEach(async () => {
+    ({ fixture, http, el } = await bootstrap([base]));
+  });
+
+  afterEach(() => http.verify());
+
+  const valori = () =>
+    (
+      fixture.componentInstance as unknown as {
+        form: { getRawValue: () => Record<string, unknown> };
+      }
+    ).form.getRawValue();
+  const pannello = async (etichetta: string) => {
+    el.querySelector<HTMLButtonElement>(`[aria-label="${etichetta}"]`)!.click();
+    serviConduttori(http);
+    await fixture.whenStable();
+    fixture.detectChanges();
+  };
+
+  it('propone 75 minuti e la registrazione accesa', async () => {
+    await pannello('Crea una nuova sessione live');
+    expect(valori()['durationMin']).toBe(75);
+    expect(valori()['recordingEnabled']).toBe(true);
+  });
+
+  it('⚠️ «Duplica» crea una sessione NUOVA, gli stessi dati, una settimana dopo', async () => {
+    await pannello('Modifica Jinwoosung • Heads-up');
+    const prima = new Date(valori()['startsAt'] as string).getTime();
+    buttonWith(el, 'Duplica').click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Copia di «Jinwoosung • Heads-up»');
+    const dopo = new Date(valori()['startsAt'] as string).getTime();
+    expect(Math.round((dopo - prima) / 86_400_000)).toBe(7);
+
+    el.querySelector<HTMLButtonElement>('button[form="live-form"]')!.click();
+    // POST e non PATCH: la sessione di partenza non si tocca.
+    const req = http.expectOne(
+      (r) => r.url === `${API}/live` && r.method === 'POST',
+    );
+    expect(req.request.body.hostUserId).toBe('u-jin');
+    expect(req.request.body.durationMin).toBe(75);
+    req.flush(base);
+    http.expectOne(isList).flush([base]);
+    await fixture.whenStable();
+  });
+
+  it('da una sessione vecchia propone comunque una data futura', async () => {
+    const c = fixture.componentInstance as unknown as {
+      edit: (s: LiveSession) => void;
+      duplica: () => void;
+    };
+    c.edit({ ...base, startsAt: '2026-01-05T20:00:00.000Z' });
+    serviConduttori(http);
+    c.duplica();
+    expect(new Date(valori()['startsAt'] as string).getTime()).toBeGreaterThan(
+      Date.now(),
+    );
+  });
+
+  it('⚠️ «Crea e aggiungi un’altra» tiene il form aperto e svuota il titolo', async () => {
+    await pannello('Crea una nuova sessione live');
+    const c = fixture.componentInstance as unknown as FormTestabile;
+    c.form.controls.title.setValue('Prima lezione');
+    c.form.controls.startsAt.setValue('2099-02-01T21:00');
+    fixture.detectChanges();
+    const altra = buttonWith(el, 'Crea e aggiungi');
+    altra.click();
+    http
+      .expectOne((r) => r.url === `${API}/live` && r.method === 'POST')
+      .flush(base);
+    http.expectOne(isList).flush([base]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(el.querySelector('dialog')).not.toBeNull();
+    expect(el.textContent).toContain('«Prima lezione» creata');
+    expect(valori()['title']).toBe('');
+    expect(valori()['startsAt']).toBe('2099-02-01T21:00');
+    // Una seconda pressione distratta non crea un doppione.
+    altra.click();
+    http.expectNone((r) => r.method === 'POST');
+  });
+});
+
+describe('AdminLiveComponent — elenco', () => {
+  it('di una passata dice a che punto è la registrazione', async () => {
+    const { el } = await bootstrap([
+      readySession({ id: 'a' }),
+      readySession({ id: 'b', recordingState: 'FAILED' }),
+      readySession({ id: 'c', recordingState: 'NONE' }),
+    ]);
+    const stati = [...el.querySelectorAll('tbody tr td:nth-of-type(2)')].map((c) =>
+      c.textContent!.trim(),
+    );
+    expect(stati.sort()).toEqual(['Da pubblicare', 'Non riuscita', 'Terminata']);
+  });
+});

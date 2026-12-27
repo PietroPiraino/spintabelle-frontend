@@ -6,8 +6,9 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { debounceTime, distinctUntilChanged, map } from 'rxjs';
 import {
   LESSON_CATEGORIA_NESSUNA,
   LESSON_CATEGORIES,
@@ -58,6 +59,10 @@ export class AdminLessonsComponent {
   protected readonly sommario = signal<LessonsSommario | null>(null);
   /** Filtro della lista per categoria; `null` = tutte. */
   protected readonly filtroCategoria = signal<LessonCategoriaFiltro | null>(null);
+
+  /** Cerca in titolo, descrizione e argomenti: lo fa il server. */
+  protected readonly ricerca = this.fb.nonNullable.control('');
+  private readonly query = signal('');
 
   protected readonly categorie = LESSON_CATEGORIES;
   protected readonly categoryLabels = LESSON_CATEGORY_LABELS;
@@ -165,10 +170,26 @@ export class AdminLessonsComponent {
   }
 
   constructor() {
+    this.ricerca.valueChanges
+      .pipe(
+        map((q) => q.trim()),
+        debounceTime(300),
+        distinctUntilChanged(),
+        takeUntilDestroyed(),
+      )
+      .subscribe((q) => {
+        this.query.set(q);
+        this.currentPage.set(1);
+        this.load();
+      });
     this.reload();
   }
 
+  /** Vince l'ultima ricerca chiesta, non l'ultima risposta arrivata. */
+  private loadSeq = 0;
+
   private load(): void {
+    const seq = ++this.loadSeq;
     this.listLoading.set(true);
     this.listError.set(null);
     this.lessonsApi
@@ -176,13 +197,16 @@ export class AdminLessonsComponent {
         page: this.currentPage(),
         limit: PAGE_SIZE,
         categoria: this.filtroCategoria() ?? undefined,
+        q: this.query() || undefined,
       })
       .subscribe({
         next: (page) => {
+          if (seq !== this.loadSeq) return;
           this.page.set(page);
           this.listLoading.set(false);
         },
         error: (err: unknown) => {
+          if (seq !== this.loadSeq) return;
           this.listLoading.set(false);
           // riallinea il pager all'ultima pagina davvero caricata, così il
           // clic successivo può ritentare (goToPage scarta i no-op)

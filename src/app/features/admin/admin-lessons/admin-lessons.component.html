@@ -1,7 +1,14 @@
 <div class="admin-users">
   <div class="admin-barra">
     <h2 class="admin-barra__titolo">Lezioni pubblicate</h2>
-    <div class="field admin-barra__campo">
+    <input
+      type="search"
+      class="input admin-barra__campo"
+      placeholder="Cerca per titolo o argomento…"
+      aria-label="Cerca fra le lezioni"
+      [formControl]="ricerca"
+    />
+    <div class="field admin-barra__campo" style="margin: 0">
       <label for="filtro-cat" class="visually-hidden">Filtra per categoria</label>
       <select
         id="filtro-cat"
@@ -48,7 +55,13 @@
   } @else if (page(); as p) {
     @if (p.items.length === 0) {
       <div class="empty-state">
-        <p>Nessuna lezione con questo filtro. Creane una col pulsante «+».</p>
+        <p>
+          {{
+            ricerca.value.trim()
+              ? 'Nessuna lezione con questa ricerca.'
+              : 'Nessuna lezione con questo filtro. Creane una col pulsante «+».'
+          }}
+        </p>
       </div>
     } @else {
       <p class="admin-nota admin-table__nota-mobile">

@@ -3,9 +3,13 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
+  AccessoView,
   AdminActionLogEntry,
   AdminUser,
   AdminUsersPage,
+  ElencoAbbonati,
+  EsitoGiorniExtra,
+  GiorniExtraPayload,
   Incassante,
   LessonViewSummary,
   Paginated,
@@ -36,6 +40,24 @@ export class AdminUsersService {
     if (filters?.page) params = params.set('page', filters.page);
     if (filters?.limit) params = params.set('limit', filters.limit);
     return this.http.get<AdminUsersPage>(`${API}/admin/users`, { params });
+  }
+
+  /** Abbonati di adesso e scaduti da poco, con le date che servono a leggerli. */
+  abbonati(): Observable<ElencoAbbonati> {
+    return this.http.get<ElencoAbbonati>(`${API}/admin/users/abbonati`);
+  }
+
+  /** «Cosa vede adesso» un iscritto, e perché. */
+  accesso(id: string): Observable<AccessoView> {
+    return this.http.get<AccessoView>(`${API}/admin/users/${id}/accesso`);
+  }
+
+  /** Giorni in più a un gruppo di abbonati, con la loro email. */
+  giorniExtra(payload: GiorniExtraPayload): Observable<EsitoGiorniExtra> {
+    return this.http.post<EsitoGiorniExtra>(
+      `${API}/admin/users/giorni-extra`,
+      payload,
+    );
   }
 
   updateRole(id: string, role: Role): Observable<AdminUser> {

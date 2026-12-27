@@ -61,6 +61,14 @@ describe('AdminUsersComponent', () => {
   };
 
   /** Le cinque GET che l'apertura della modale lancia insieme. */
+  /**
+   * «Cosa vede adesso» parte con le altre e si rilegge dopo ogni modifica.
+   * Le prove che non la guardano la consumano qui.
+   */
+  const consumaAccesso = () => {
+    http.match((r) => r.url.endsWith('/accesso'));
+  };
+
   const rispondiModale = async (id = 'u1', sale: unknown[] = []) => {
     for (const rotta of [
       'subscription-requests',
@@ -99,6 +107,65 @@ describe('AdminUsersComponent', () => {
 
   afterEach(() => {
     document.documentElement.classList.remove('is-modale');
+  });
+
+  describe('la scheda «Abbonati»', () => {
+    const riga = {
+      id: 'u9',
+      email: 'luca@bff.it',
+      nickname: 'Luca',
+      scadeIl: new Date(Date.now() + 3 * 86_400_000).toISOString(),
+      abbonatoDal: null,
+      ultimoAccesso: null,
+      ultimaLive: null,
+      lezioni30: 0,
+    };
+
+    it('⚠️ si apre dal link della Panoramica, già filtrata', async () => {
+      fixture.componentRef.setInput('vista', 'abbonati');
+      fixture.componentRef.setInput('entro', '7');
+      await stabilizza();
+      http.match((r) => r.url === `${API}/admin/users`);
+      http
+        .expectOne(`${API}/admin/users/abbonati`)
+        .flush({ attivi: [riga], scaduti: [] });
+      await stabilizza();
+      expect(testo()).toContain('Luca');
+      expect(
+        fixture.nativeElement
+          .querySelector('app-filtro [aria-checked="true"]')
+          ?.textContent.trim(),
+      ).toContain('Scadono entro 7 giorni');
+    });
+
+    it('⚠️ «Gestisci» apre la scheda completa anche se l’iscritto non è nella pagina dell’elenco', async () => {
+      await rispondi(pagina([utente()]));
+      fixture.componentRef.setInput('vista', 'abbonati');
+      await stabilizza();
+      http
+        .expectOne(`${API}/admin/users/abbonati`)
+        .flush({ attivi: [riga], scaduti: [] });
+      await stabilizza();
+      (
+        fixture.nativeElement.querySelector(
+          '[aria-label="Gestisci Luca"]',
+        ) as HTMLButtonElement
+      ).click();
+      const req = http.expectOne((r) => r.url === `${API}/admin/users`);
+      expect(req.request.params.get('q')).toBe('luca@bff.it');
+      req.flush(pagina([utente({ id: 'u9', email: 'luca@bff.it', nickname: 'Luca' })]));
+      await stabilizza();
+      await rispondiModale('u9');
+      const d = fixture.nativeElement.querySelector('dialog') as HTMLDialogElement;
+      expect(d.matches(':modal')).toBe(true);
+      expect(d.textContent).toContain('Gestisci Luca');
+      // Chiudendo, le date si rileggono: possono essere cambiate da lì.
+      (d.querySelector('.mo__chiudi') as HTMLButtonElement).click();
+      await stabilizza();
+      http
+        .expectOne(`${API}/admin/users/abbonati`)
+        .flush({ attivi: [riga], scaduti: [] });
+    });
   });
 
   describe('la tabella', () => {
@@ -141,6 +208,11 @@ describe('AdminUsersComponent', () => {
         // manda a cercare un guasto che non c'è.
         await rispondi(pagina([utente({ role: 'STAKATO' })]));
         expect(cellaScadenza()).toBe('Mai');
+      });
+
+      it('⚠️ per un account gratuito «Gratuito», mai «Mai»', async () => {
+        await rispondi(pagina([utente({ role: 'USER' })]));
+        expect(cellaScadenza()).toBe('Gratuito');
       });
 
       it('«Nessuna» per un tier a tempo che la scadenza non ce l’ha', async () => {
@@ -280,6 +352,72 @@ describe('AdminUsersComponent', () => {
       comandoRiga().click();
       await rispondiModale();
     };
+
+    describe('«Cosa vede adesso»', () => {
+      const blocco = () =>
+        (fixture.nativeElement.querySelector('.iu__accesso') as HTMLElement)
+          .textContent!.replace(/\s+/g, ' ')
+          .trim();
+      const rispondiAccesso = async (corpo: unknown) => {
+        http
+          .expectOne((r) => r.url === `${API}/admin/users/u1/accesso`)
+          .flush(corpo as object);
+        await stabilizza();
+      };
+
+      beforeEach(async () => {
+        await rispondi(pagina([utente()]));
+        await apri();
+      });
+
+      it('sì, e fino a quando', async () => {
+        await rispondiAccesso({
+          vede: true,
+          motivi: [],
+          scadeIl: '2027-01-12T22:59:59.000Z',
+        });
+        expect(blocco()).toContain('Vede lezioni, documenti e live fino al 12 gennaio 2027');
+      });
+
+      it('no, con TUTTI i motivi', async () => {
+        await rispondiAccesso({
+          vede: false,
+          motivi: [
+            { tipo: 'SCADUTO', dal: '2026-12-01T10:00:00.000Z' },
+            { tipo: 'CONDIZIONI' },
+          ],
+          scadeIl: null,
+        });
+        expect(blocco()).toContain('Adesso non vede i contenuti');
+        expect(blocco()).toContain('scaduto il 1 dicembre 2026');
+        expect(blocco()).toContain('Condizioni d’uso da accettare');
+      });
+
+      it('⚠️ il limite raggiunto è un avviso: l’accesso resta', async () => {
+        await rispondiAccesso({
+          vede: true,
+          motivi: [
+            {
+              tipo: 'LIMITE',
+              contenuto: 'LEZIONE',
+              finoAl: '2026-12-28T09:30:00.000Z',
+            },
+          ],
+          scadeIl: null,
+        });
+        expect(blocco()).toContain('Limite di lezioni nuove raggiunto');
+        expect(blocco()).toContain('28 dicembre');
+        expect(blocco()).not.toContain('Adesso non vede');
+      });
+
+      it('se la lettura non riesce non inventa una risposta', async () => {
+        http
+          .expectOne((r) => r.url === `${API}/admin/users/u1/accesso`)
+          .flush('boom', { status: 500, statusText: 'Server Error' });
+        await stabilizza();
+        expect(blocco()).toContain('Non riesco a leggerlo');
+      });
+    });
 
     it('si apre come dialog modale sull’iscritto scelto', async () => {
       await rispondi(pagina([utente()]));
@@ -726,6 +864,7 @@ describe('AdminUsersComponent', () => {
   });
 
   afterEach(() => {
+    consumaAccesso();
     http.verify();
   });
 });

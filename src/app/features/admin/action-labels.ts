@@ -14,6 +14,7 @@ export const ACTION_LABELS: Record<string, string> = {
   'reject-channel-video': 'Video del canale scartato',
   'remove-channel-video': 'Video del canale tolto dalla home',
   'set-expiry': 'Scadenza modificata',
+  'add-days': 'Giorni aggiunti all’abbonamento',
   'grant-subscription': 'Abbonamento concesso',
   'set-role': 'Ruolo modificato',
   'edit-profile': 'Dati modificati',

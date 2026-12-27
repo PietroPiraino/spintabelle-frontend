@@ -118,7 +118,7 @@
       </p>
 
       <div class="admin-table__scroll">
-        <table class="admin-table">
+        <table class="admin-table admin-table--etichettata admin-table--compatta">
           <caption class="visually-hidden">
             Lezioni live on-site già cominciate
           </caption>
@@ -126,6 +126,8 @@
             <tr>
               <th scope="col" class="admin-table__c-primo">Lezione</th>
               <th scope="col">Quando</th>
+              <th scope="col" class="is-num">Presenti</th>
+              <th scope="col" class="is-num">Minuti medi</th>
               <th scope="col" class="is-num admin-table__solo-largo">
                 Durata prevista
               </th>
@@ -164,6 +166,15 @@
                   </span>
                 </th>
                 <td>{{ s.startsAt | date: 'dd MMM yyyy · HH:mm' }}</td>
+                <!--
+                  «—» = non lo so (lettura non riuscita o in arrivo), 0 = nessuno.
+                -->
+                <td class="is-num" data-etichetta="Presenti">
+                  {{ presentiDi(s.id) ?? '—' }}
+                </td>
+                <td class="is-num" data-etichetta="Minuti medi">
+                  {{ minutiDi(s.id) ?? '—' }}
+                </td>
                 <td class="is-num admin-table__solo-largo">
                   @if (s.durationMin) {
                     {{ s.durationMin }} min
@@ -198,7 +209,7 @@
                    e «i filtri nascondono tutto» sono due situazioni opposte, e
                    la seconda ha una via d'uscita che va offerta. -->
               <tr>
-                <td colspan="4" class="admin-table__vuota">
+                <td colspan="6" class="admin-table__vuota">
                   Nessuna sessione con questi filtri.
                   <button
                     type="button"

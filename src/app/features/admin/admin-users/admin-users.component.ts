@@ -3,13 +3,18 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
+  input,
   signal,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { debounceTime, distinctUntilChanged } from 'rxjs';
 import {
+  AbbonatoView,
+  AccessoView,
   AdminActionLogEntry,
   AdminUser,
   AdminUsersPage,
@@ -36,6 +41,10 @@ import {
 } from '../../../core/utils/scarica-blob';
 import { IconComponent } from '../../../shared/ui/icon/icon.component';
 import { ModalComponent } from '../../../shared/ui/modal/modal.component';
+import {
+  SchedeComponent,
+  VoceScheda,
+} from '../../../shared/ui/schede/schede.component';
 import { actionLabel } from '../action-labels';
 import { parseImportoInCent } from '../denaro';
 import {
@@ -43,6 +52,10 @@ import {
   metodoPagamentoLabel,
 } from '../metodo-pagamento';
 import { ROLE_LABELS } from '../role-labels';
+import { AbbonatiComponent } from './abbonati/abbonati.component';
+import { accessoTesto, motivoTesto } from './accesso-testo';
+
+type VistaIscritti = 'tutti' | 'abbonati';
 
 /**
  * Elenco iscritti: una TABELLA, con tutte le azioni dietro una modale.
@@ -54,12 +67,20 @@ import { ROLE_LABELS } from '../role-labels';
  */
 @Component({
   selector: 'app-admin-users',
-  imports: [ReactiveFormsModule, DatePipe, ModalComponent, IconComponent],
+  imports: [
+    ReactiveFormsModule,
+    DatePipe,
+    ModalComponent,
+    IconComponent,
+    SchedeComponent,
+    AbbonatiComponent,
+  ],
   templateUrl: './admin-users.component.html',
   styleUrls: [
     '../admin-shared.scss',
     '../admin-table.scss',
     '../admin-modale.scss',
+    './admin-users.component.scss',
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -70,6 +91,19 @@ export class AdminUsersComponent {
   private readonly affiliationsApi = inject(AffiliationsService);
   private readonly auth = inject(AuthService);
   private readonly fb = inject(FormBuilder);
+
+  /** `?vista=abbonati&entro=7`: ci arriva la tessera «In scadenza». */
+  readonly vistaIniziale = input<string | undefined>(undefined, {
+    alias: 'vista',
+  });
+  readonly entro = input<string | undefined>(undefined);
+
+  protected readonly schede: readonly VoceScheda<VistaIscritti>[] = [
+    { valore: 'tutti', etichetta: 'Tutti gli iscritti' },
+    { valore: 'abbonati', etichetta: 'Abbonati' },
+  ];
+  protected readonly vista = signal<VistaIscritti>('tutti');
+  private readonly elencoAbbonati = viewChild(AbbonatiComponent);
 
   protected readonly page = signal<AdminUsersPage | null>(null);
   protected readonly loading = signal(false);
@@ -96,8 +130,24 @@ export class AdminUsersComponent {
   protected readonly utenteAperto = computed<AdminUser | null>(() => {
     const id = this.apertoId();
     if (!id) return null;
-    return this.page()?.items.find((u) => u.id === id) ?? null;
+    const fuori = this.fuoriPagina();
+    return (
+      this.page()?.items.find((u) => u.id === id) ??
+      (fuori?.id === id ? fuori : null)
+    );
   });
+
+  /**
+   * L'iscritto aperto dalla scheda «Abbonati», quando la pagina dell'elenco
+   * generale non lo contiene.
+   */
+  private readonly fuoriPagina = signal<AdminUser | null>(null);
+
+  /** «Cosa vede adesso»: `null` finché non arriva. */
+  protected readonly accesso = signal<AccessoView | null>(null);
+  protected readonly accessoErrore = signal(false);
+  protected readonly accessoTesto = accessoTesto;
+  protected readonly motivoTesto = motivoTesto;
 
   /**
    * TUTTI i campi della modale in un gruppo solo.
@@ -216,6 +266,53 @@ export class AdminUsersComponent {
         this.carica();
       });
     this.carica();
+    effect(() => {
+      if (this.vistaIniziale() === 'abbonati') this.vista.set('abbonati');
+    });
+  }
+
+  protected scegliVista(v: VistaIscritti): void {
+    this.feedback.set(null);
+    this.error.set(null);
+    this.vista.set(v);
+  }
+
+  private aperturaSeq = 0;
+
+  /**
+   * Dalla scheda «Abbonati» alla scheda completa: la riga porta solo le date,
+   * quindi l'iscritto si rilegge per email.
+   */
+  protected apriAbbonato(r: AbbonatoView): void {
+    const seq = ++this.aperturaSeq;
+    this.error.set(null);
+    this.usersApi.list({ q: r.email, limit: 25 }).subscribe({
+      next: (p) => {
+        if (seq !== this.aperturaSeq) return;
+        const u = p.items.find((x) => x.id === r.id);
+        if (!u) {
+          this.error.set('Questo iscritto non c’è più: ricarica l’elenco.');
+          return;
+        }
+        this.fuoriPagina.set(u);
+        this.apri(u);
+      },
+      error: (err: unknown) => {
+        if (seq !== this.aperturaSeq) return;
+        this.error.set(
+          apiErrorMessage(err, 'Non riesco ad aprire questo iscritto.'),
+        );
+      },
+    });
+  }
+
+  private caricaAccesso(id: string): void {
+    const mio = this.seq;
+    this.accessoErrore.set(false);
+    this.usersApi.accesso(id).subscribe({
+      next: (a) => this.seCorrente(mio, () => this.accesso.set(a)),
+      error: () => this.seCorrente(mio, () => this.accessoErrore.set(true)),
+    });
   }
 
   // ── Elenco ───────────────────────────────────────────────────────────────
@@ -294,8 +391,12 @@ export class AdminUsersComponent {
    * coach e per un admin non esiste alcuna scadenza, e una cella vuota si legge
    * come un dato mancante, cioè come qualcosa da andare a sistemare. «Mai» è
    * un'informazione; il vuoto è un dubbio.
+   * ⚠️ E «Mai» NON vale per un account gratuito: si leggeva «non scade mai» su
+   * chi un abbonamento non ce l'ha. Una parola sola: a 1100px «Nessun
+   * abbonamento» toglieva lo spazio alla colonna «Sale».
    */
   protected scadenzaTesto(user: AdminUser): string {
+    if (user.role === 'USER') return 'Gratuito';
     if (!haScadenza(user.role)) return 'Mai';
     return user.subscriptionExpiresAt ? '' : 'Nessuna';
   }
@@ -345,7 +446,9 @@ export class AdminUsersComponent {
     this.presenzeLive.set(null);
     this.visteLezioni.set(null);
     this.affiliazioni.set(null);
+    this.accesso.set(null);
     this.apertoId.set(user.id);
+    this.caricaAccesso(user.id);
 
     // Tutte insieme all'apertura: sono cinque GET indipendenti su un pannello
     // che si apre di rado, e caricarle a scatti farebbe comparire le sezioni una
@@ -381,6 +484,8 @@ export class AdminUsersComponent {
 
   protected chiudi(): void {
     this.apertoId.set(null);
+    // Le date possono essere cambiate da dentro la scheda.
+    this.elencoAbbonati()?.carica();
   }
 
   // ── Helper date ──────────────────────────────────────────────────────────
@@ -413,6 +518,7 @@ export class AdminUsersComponent {
           }
         : p,
     );
+    this.fuoriPagina.update((u) => (u?.id === updated.id ? updated : u));
   }
 
   /**
@@ -426,7 +532,11 @@ export class AdminUsersComponent {
 
   private esito(msg: string, updated?: AdminUser): void {
     this.salvando.set(false);
-    if (updated) this.patchUser(updated);
+    if (updated) {
+      this.patchUser(updated);
+      // Ruolo, scadenza, sospensione: «Cosa vede adesso» può essere cambiato.
+      this.caricaAccesso(updated.id);
+    }
     this.riallineaBaseline();
     this.feedback.set(msg);
   }

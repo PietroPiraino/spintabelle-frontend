@@ -8,6 +8,11 @@
     >
       <app-icon name="chevron-down" [size]="16" />
       Sezioni
+      @if (qualcosaInAttesa()) {
+        <span class="admin-shell__puntino">
+          <span class="visually-hidden">: qualcosa aspetta una decisione</span>
+        </span>
+      }
     </button>
     <h1 class="admin-shell__title">{{ currentLabel() }}</h1>
   </div>

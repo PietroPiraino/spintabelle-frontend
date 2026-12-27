@@ -160,6 +160,15 @@ export class LiveService {
     return this.http.get<LiveAttendanceReport>(`${API}/live/${id}/attendance`);
   }
 
+  /** ADMIN: quanti c'erano e per quanto, una riga per sessione. */
+  presenze(): Observable<
+    { sessionId: string; presenti: number; mediaMinuti: number }[]
+  > {
+    return this.http.get<
+      { sessionId: string; presenti: number; mediaMinuti: number }[]
+    >(`${API}/live/presenze`);
+  }
+
   create(payload: LiveSessionPayload): Observable<LiveSession> {
     return this.http.post<LiveSession>(`${API}/live`, payload);
   }

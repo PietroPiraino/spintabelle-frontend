@@ -366,6 +366,59 @@ export interface AdminUsersPage extends Paginated<AdminUser> {
   affiliazioniPerUtente: Record<string, AffiliazioneCompatta[]>;
 }
 
+/**
+ * Una riga della scheda «Abbonati».
+ *
+ * ⚠️ Solo date e numeri: niente punteggi, niente etichette tipo «a rischio»
+ * (note ad A11 e A12 del registro dei trattamenti, 27/12/2026).
+ */
+export interface AbbonatoView {
+  id: string;
+  email: string;
+  nickname?: string;
+  /** `null` = abbonamento senza scadenza. */
+  scadeIl: string | null;
+  abbonatoDal: string | null;
+  ultimoAccesso: string | null;
+  ultimaLive: string | null;
+  /** Lezioni diverse aperte negli ultimi 30 giorni. */
+  lezioni30: number;
+}
+
+export interface ElencoAbbonati {
+  attivi: AbbonatoView[];
+  /** Tornati gratuiti negli ultimi 30 giorni: `scadeIl` è la data passata. */
+  scaduti: AbbonatoView[];
+}
+
+export type MotivoAccesso =
+  | { tipo: 'EMAIL' | 'GRATUITO' | 'CONDIZIONI' }
+  | { tipo: 'SOSPESO' | 'SCADUTO'; dal: string }
+  | { tipo: 'LIMITE'; contenuto: 'LEZIONE' | 'DOCUMENTO'; finoAl: string };
+
+/** «Cosa vede adesso»: sì o no, e tutti i perché. */
+export interface AccessoView {
+  vede: boolean;
+  /** Il `LIMITE` è un avviso: da solo non toglie `vede`. */
+  motivi: MotivoAccesso[];
+  scadeIl: string | null;
+}
+
+export interface GiorniExtraPayload {
+  giorni: number;
+  /** Lo legge l'abbonato nell'email. */
+  motivo: string;
+  avvisa: boolean;
+  /** Le scadenze VISTE nell'anteprima: il server scrive solo se combaciano. */
+  iscritti: { id: string; scadeIl: string }[];
+}
+
+export interface EsitoGiorniExtra {
+  aggiornati: { id: string; scadeIl: string }[];
+  /** Quanti avevano già una data diversa da quella dell'anteprima. */
+  saltati: number;
+}
+
 // ── Registro degli staking (/admin/stakings) ────────────────────────────────
 
 export type StakingStato = 'APERTO' | 'CHIUSO';

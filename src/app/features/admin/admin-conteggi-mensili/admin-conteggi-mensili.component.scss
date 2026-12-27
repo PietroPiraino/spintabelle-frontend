@@ -62,6 +62,24 @@
   flex-wrap: wrap;
 }
 
+// Un campo che prende il fuoco non deve finire SOTTO la barra ferma.
+.cm__rakeback .input {
+  scroll-margin-bottom: 5rem;
+}
+
+// Sfondo OPACO e z sopra le celle ferme della tabella (3), o i numeri le
+// passerebbero attraverso mentre si scorre.
+.cm__azioni--ferma {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  padding: 0.6rem 0.8rem;
+  background: var(--surface-1);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-pop);
+}
+
 // ── Il selettore del mese e la sua pastiglia ────────────────────────────────
 //
 // ⚠️⚠️ Il `>` è OBBLIGATORIO ed è la trappola scritta per esteso in

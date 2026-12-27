@@ -102,7 +102,201 @@
   </div>
 
   <!--
-    2) Da fare nei conteggi: la coda contabile, dal cruscotto (nessuna cache).
+    2) Oggi: la live e i pacchi. Le righe ci sono SEMPRE, anche per dire «oggi
+    niente»: comparendo solo quando serve sposterebbero tutto ciò che segue.
+  -->
+  <section class="card card--pad admin-blocco" data-blocco="oggi">
+    <div class="admin-blocco__testa">
+      <h2 class="admin-blocco__titolo">Oggi</h2>
+    </div>
+    <ul class="admin-dafare">
+      @if (liveErrore()) {
+        <li>
+          <button
+            type="button"
+            class="admin-dafare__voce pan__riprova"
+            (click)="loadLive()"
+          >
+            <app-icon name="video" [size]="18" class="pan__icona" />
+            <span class="admin-dafare__testo">
+              <strong>Non so se oggi c'è una live</strong>
+              <span>Lettura non riuscita: riprova</span>
+            </span>
+            <app-icon name="refresh" [size]="16" />
+          </button>
+        </li>
+      } @else if (!liveCaricate()) {
+        <li role="status" aria-label="Lettura delle live di oggi">
+          <span class="admin-scheletro admin-scheletro--voce" aria-hidden="true"></span>
+        </li>
+      } @else {
+        @for (r of righeLive(); track r.chiave) {
+          <li>
+            <a class="admin-dafare__voce" routerLink="/admin/live">
+              <app-icon name="video" [size]="18" class="pan__icona" />
+              <span class="admin-dafare__testo">
+                <strong>{{ r.strong }}</strong>
+                <span>{{ r.span }}</span>
+              </span>
+              <app-icon name="arrow-right" [size]="16" />
+            </a>
+          </li>
+        }
+      }
+      <li>
+        <a
+          class="admin-dafare__voce"
+          routerLink="/admin/negozio"
+          [queryParams]="{ vista: 'ordini' }"
+        >
+          <app-icon name="shopping-bag" [size]="18" class="pan__icona" />
+          <span class="admin-dafare__testo">
+            <strong>
+              @switch (pending.ordini()) {
+                @case (null) {
+                  Ordini da spedire: —
+                }
+                @case (0) {
+                  Nessun ordine da spedire
+                }
+                @case (1) {
+                  1 ordine da spedire
+                }
+                @default {
+                  {{ formattaIntero(pending.ordini()!) }} ordini da spedire
+                }
+              }
+            </strong>
+            <span>gadget del Negozio</span>
+          </span>
+          <app-icon name="arrow-right" [size]="16" />
+        </a>
+      </li>
+    </ul>
+  </section>
+
+  <!--
+    5) Abbonati, da /admin/stats (risposta cachata: dichiara la sua età).
+    ⚠️ EURO float qui, non centesimi: `formattaEur`, mai `formattaCent`.
+    Le tessere per tier sono sparite: il dettaglio vive in Statistiche, dove
+    ogni tessera porta (`?vista=`).
+  -->
+  <section class="card card--pad admin-blocco" data-blocco="abbonati">
+    <div class="admin-blocco__testa">
+      <h2 class="admin-blocco__titolo">Abbonati</h2>
+      <a class="admin-blocco__vai" routerLink="/admin/statistiche">
+        Tutte le statistiche
+        <app-icon name="arrow-right" [size]="14" />
+      </a>
+    </div>
+
+    @if (statsError()) {
+      <div class="form-feedback is-error pan__banda" role="alert">
+        <span>{{ statsError() }}</span>
+        <button type="button" class="btn btn--ghost btn--sm" (click)="loadStats()">
+          <app-icon name="refresh" [size]="15" />
+          Riprova
+        </button>
+      </div>
+    }
+
+    @if (!stats() && statsLoading()) {
+      <div class="admin-kpi-griglia" role="status" aria-label="Caricamento statistiche">
+        @for (i of scheletriAbbonati; track i) {
+          <ng-container *ngTemplateOutlet="scheletroTessera" />
+        }
+      </div>
+      <!--
+        La riga «Aggiornato: …» si sa solo coi dati, ma il suo spazio si
+        riserva subito: una riga di `.admin-nota` (vedi `.pan__nota-scheletro`).
+      -->
+      <p class="admin-nota pan__nota-scheletro" aria-hidden="true">
+        <span class="admin-scheletro"></span>
+      </p>
+    } @else if (stats(); as s) {
+      <div class="admin-kpi-griglia">
+        <a
+          class="card admin-kpi admin-kpi--link"
+          routerLink="/admin/iscritti"
+          [queryParams]="{ vista: 'abbonati' }"
+        >
+          <span class="admin-kpi__etichetta">Abbonamenti in regola</span>
+          <span class="admin-kpi__valore">
+            {{ formattaIntero(s.abbonati.conAbbonamentoValido) }}
+          </span>
+          <span class="admin-kpi__nota">
+            Passano il paywall ora:
+            <strong>{{ formattaIntero(s.abbonati.hannoAccessoOra) }}</strong>
+          </span>
+        </a>
+
+        <!--
+          ⚠️ «su M iscritti» e mai «registrazioni completate»: `iscritti`
+          conta anche chi non ha verificato l'email.
+        -->
+        <a
+          class="card admin-kpi admin-kpi--link"
+          routerLink="/admin/statistiche"
+          [queryParams]="{ vista: 'abbonati' }"
+        >
+          <span class="admin-kpi__etichetta">Attivi negli ultimi 30 giorni</span>
+          <span class="admin-kpi__valore">
+            {{ formattaIntero(s.crescita.attivi.ultimi30) }}
+          </span>
+          <span class="admin-kpi__nota">
+            7 giorni: <strong>{{ formattaIntero(s.crescita.attivi.ultimi7) }}</strong> ·
+            su {{ formattaIntero(s.crescita.attivi.iscritti) }} iscritti
+          </span>
+        </a>
+
+        <a
+          class="card admin-kpi admin-kpi--link"
+          routerLink="/admin/iscritti"
+          [queryParams]="{ vista: 'abbonati', entro: '7' }"
+        >
+          <span class="admin-kpi__etichetta">In scadenza entro 7 giorni</span>
+          <span class="admin-kpi__valore">
+            {{ formattaIntero(s.scadenze.entro7.utenti) }}
+          </span>
+          <span class="admin-kpi__nota">
+            entro 30: <strong>{{ formattaIntero(s.scadenze.entro30.utenti) }}</strong>
+          </span>
+        </a>
+
+        <a
+          class="card admin-kpi admin-kpi--link"
+          routerLink="/admin/statistiche"
+          [queryParams]="{ vista: 'incassi' }"
+        >
+          <span class="admin-kpi__etichetta">Incasso abbonamenti · 30 giorni</span>
+          <span class="admin-kpi__valore">
+            {{ formattaEur(s.incassoAbbonamenti.ultimi30Eur) }}
+          </span>
+          <span class="admin-kpi__nota">
+            {{ formattaIntero(s.incassoAbbonamenti.ordini30) }}
+            {{ s.incassoAbbonamenti.ordini30 === 1 ? 'abbonamento approvato' : 'abbonamenti approvati' }}
+            @if (s.incassoAbbonamenti.deltaPct !== null) {
+              <span
+                class="admin-kpi__delta"
+                [class.is-su]="s.incassoAbbonamenti.deltaPct > 0"
+                [class.is-giu]="s.incassoAbbonamenti.deltaPct < 0"
+              >
+                {{ formattaDelta(s.incassoAbbonamenti.deltaPct) }}
+              </span>
+            }
+          </span>
+        </a>
+      </div>
+
+      <p class="admin-nota">
+        Aggiornato: {{ s.generatoIl | date: 'dd MMM yyyy, HH:mm' }} · ricalcolo
+        ogni {{ s.aggiornatoOgniMinuti }} min.
+      </p>
+    }
+  </section>
+
+  <!--
+    4) Da fare nei conteggi: la coda contabile, dal cruscotto (nessuna cache).
     Ogni voce è un link alla SCHEDA dei Conteggi in cui la cosa si fa
     (`?mese=&vista=`, il deep-link dell'F3): la Panoramica non registra niente.
     ⚠️ La banda d'errore del cruscotto vive QUI e una volta sola: i blocchi
@@ -185,7 +379,7 @@
   </section>
 
   <!--
-    3) Il mese contabile: il mese APERTO dal vivo («Provvisorio»), l'ultimo
+    5) Il mese contabile: il mese APERTO dal vivo («Provvisorio»), l'ultimo
     CHIUSO congelato a confronto, e il credito dei soci. Ogni tessera porta
     alla scheda dei Conteggi da cui quel numero viene.
     ⚠️ DUE «atteso dall'agente» esistono nel backend: qui si stampa
@@ -427,122 +621,6 @@
           <span class="admin-kpi__nota">sui registri in corso</span>
         </a>
       </div>
-    }
-  </section>
-
-  <!--
-    5) Abbonati, da /admin/stats (risposta cachata: dichiara la sua età).
-    ⚠️ EURO float qui, non centesimi: `formattaEur`, mai `formattaCent`.
-    Le tessere per tier sono sparite: il dettaglio vive in Statistiche, dove
-    ogni tessera porta (`?vista=`).
-  -->
-  <section class="card card--pad admin-blocco" data-blocco="abbonati">
-    <div class="admin-blocco__testa">
-      <h2 class="admin-blocco__titolo">Abbonati</h2>
-      <a class="admin-blocco__vai" routerLink="/admin/statistiche">
-        Tutte le statistiche
-        <app-icon name="arrow-right" [size]="14" />
-      </a>
-    </div>
-
-    @if (statsError()) {
-      <div class="form-feedback is-error pan__banda" role="alert">
-        <span>{{ statsError() }}</span>
-        <button type="button" class="btn btn--ghost btn--sm" (click)="loadStats()">
-          <app-icon name="refresh" [size]="15" />
-          Riprova
-        </button>
-      </div>
-    }
-
-    @if (!stats() && statsLoading()) {
-      <div class="admin-kpi-griglia" role="status" aria-label="Caricamento statistiche">
-        @for (i of scheletriAbbonati; track i) {
-          <ng-container *ngTemplateOutlet="scheletroTessera" />
-        }
-      </div>
-      <!--
-        La riga «Aggiornato: …» si sa solo coi dati, ma il suo spazio si
-        riserva subito: una riga di `.admin-nota` (vedi `.pan__nota-scheletro`).
-      -->
-      <p class="admin-nota pan__nota-scheletro" aria-hidden="true">
-        <span class="admin-scheletro"></span>
-      </p>
-    } @else if (stats(); as s) {
-      <div class="admin-kpi-griglia">
-        <a class="card admin-kpi admin-kpi--link" routerLink="/admin/iscritti">
-          <span class="admin-kpi__etichetta">Abbonamenti in regola</span>
-          <span class="admin-kpi__valore">
-            {{ formattaIntero(s.abbonati.conAbbonamentoValido) }}
-          </span>
-          <span class="admin-kpi__nota">
-            Passano il paywall ora:
-            <strong>{{ formattaIntero(s.abbonati.hannoAccessoOra) }}</strong>
-          </span>
-        </a>
-
-        <!--
-          ⚠️ «su M iscritti» e mai «registrazioni completate»: `iscritti`
-          conta anche chi non ha verificato l'email.
-        -->
-        <a
-          class="card admin-kpi admin-kpi--link"
-          routerLink="/admin/statistiche"
-          [queryParams]="{ vista: 'abbonati' }"
-        >
-          <span class="admin-kpi__etichetta">Attivi negli ultimi 30 giorni</span>
-          <span class="admin-kpi__valore">
-            {{ formattaIntero(s.crescita.attivi.ultimi30) }}
-          </span>
-          <span class="admin-kpi__nota">
-            7 giorni: <strong>{{ formattaIntero(s.crescita.attivi.ultimi7) }}</strong> ·
-            su {{ formattaIntero(s.crescita.attivi.iscritti) }} iscritti
-          </span>
-        </a>
-
-        <a
-          class="card admin-kpi admin-kpi--link"
-          routerLink="/admin/statistiche"
-          [queryParams]="{ vista: 'abbonati' }"
-        >
-          <span class="admin-kpi__etichetta">In scadenza entro 7 giorni</span>
-          <span class="admin-kpi__valore">
-            {{ formattaIntero(s.scadenze.entro7.utenti) }}
-          </span>
-          <span class="admin-kpi__nota">
-            entro 30: <strong>{{ formattaIntero(s.scadenze.entro30.utenti) }}</strong>
-          </span>
-        </a>
-
-        <a
-          class="card admin-kpi admin-kpi--link"
-          routerLink="/admin/statistiche"
-          [queryParams]="{ vista: 'incassi' }"
-        >
-          <span class="admin-kpi__etichetta">Incasso abbonamenti · 30 giorni</span>
-          <span class="admin-kpi__valore">
-            {{ formattaEur(s.incassoAbbonamenti.ultimi30Eur) }}
-          </span>
-          <span class="admin-kpi__nota">
-            {{ formattaIntero(s.incassoAbbonamenti.ordini30) }}
-            {{ s.incassoAbbonamenti.ordini30 === 1 ? 'abbonamento approvato' : 'abbonamenti approvati' }}
-            @if (s.incassoAbbonamenti.deltaPct !== null) {
-              <span
-                class="admin-kpi__delta"
-                [class.is-su]="s.incassoAbbonamenti.deltaPct > 0"
-                [class.is-giu]="s.incassoAbbonamenti.deltaPct < 0"
-              >
-                {{ formattaDelta(s.incassoAbbonamenti.deltaPct) }}
-              </span>
-            }
-          </span>
-        </a>
-      </div>
-
-      <p class="admin-nota">
-        Aggiornato: {{ s.generatoIl | date: 'dd MMM yyyy, HH:mm' }} · ricalcolo
-        ogni {{ s.aggiornatoOgniMinuti }} min.
-      </p>
     }
   </section>
 

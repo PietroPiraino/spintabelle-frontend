@@ -13,6 +13,7 @@ import {
   AdminActionLogEntry,
   AdminStatsView,
   CruscottoConteggi,
+  LiveSession,
   MeseCruscotto,
 } from '../../../core/models/api.models';
 import { AdminOverviewComponent } from './admin-overview.component';
@@ -216,6 +217,10 @@ describe('AdminOverviewComponent (Panoramica)', () => {
   // Sesta: le registrazioni di live non riuscite.
   const isRegistrazioni = (r: { url: string }) =>
     r.url === `${API}/live/pending-count`;
+  // Settima: gli ordini del Negozio da spedire.
+  const isOrdini = (r: { url: string }) => r.url === `${API}/admin/shop/orders`;
+  /** La quinta fonte della pagina: le live in corso e in programma. */
+  const isLive = (r: { url: string }) => r.url === `${API}/live`;
 
   const el = () => fixture.nativeElement as HTMLElement;
   // ⚠️ `textContent` e mai `innerText`: il secondo restituisce il testo COME
@@ -270,6 +275,8 @@ describe('AdminOverviewComponent (Panoramica)', () => {
     inVerifica = 3 as number | null,
     inCoda = 7 as number | null,
     segnalazioni = 2 as number | null,
+    ordini = 0,
+    live = [] as LiveSession[] | null,
   } = {}) => {
     const reqCruscotto = http.expectOne(isCruscotto);
     if (cruscotto === null) {
@@ -338,6 +345,15 @@ describe('AdminOverviewComponent (Panoramica)', () => {
     http
       .expectOne(isRegistrazioni)
       .flush({ registrazioniFallite: registrazioniFallite });
+    http
+      .expectOne(isOrdini)
+      .flush({ items: [], total: ordini, page: 1, limit: 1, totalPages: 1 });
+    const reqLive = http.expectOne(isLive);
+    if (live === null) {
+      reqLive.flush(null, { status: 500, statusText: 'Server Error' });
+    } else {
+      reqLive.flush(live);
+    }
 
     await fixture.whenStable();
     fixture.detectChanges();
@@ -365,7 +381,7 @@ describe('AdminOverviewComponent (Panoramica)', () => {
 
   // ── Le sette richieste e gli scheletri ─────────────────────────────────────
 
-  it('fa NOVE richieste: cruscotto, stats senza `months`, log limit 8, richieste limit 1, cinque conteggi', async () => {
+  it('fa UNDICI richieste: cruscotto, stats senza `months`, log limit 8, live, richieste limit 1, sei conteggi', async () => {
     const cruscotto = http.expectOne(isCruscotto);
     expect(cruscotto.request.params.keys().length).toBe(0);
 
@@ -393,7 +409,86 @@ describe('AdminOverviewComponent (Panoramica)', () => {
     // consumata fa fallire `http.verify()`.
     http.expectOne(isCanale).flush({ inAttesa: 0 });
     http.expectOne(isRegistrazioni).flush({ registrazioniFallite: 0 });
+    http
+      .expectOne(isOrdini)
+      .flush({ items: [], total: 0, page: 1, limit: 1, totalPages: 1 });
+    const live = http.expectOne(isLive);
+    // Solo quelle in corso e in programma: l'archivio qui non serve.
+    expect(live.request.params.has('includePast')).toBeFalse();
+    live.flush([]);
     await fixture.whenStable();
+  });
+
+  // ── Oggi ───────────────────────────────────────────────────────────────────
+
+  describe('il blocco «Oggi»', () => {
+    const live = (over: Partial<LiveSession> = {}): LiveSession => ({
+      id: 'l1',
+      title: 'Review mani',
+      stakes: 'LOW',
+      startsAt: new Date(Date.now() + 60_000).toISOString(),
+      durationMin: 75,
+      mode: 'LIVEKIT',
+      locked: false,
+      ...over,
+    });
+    const testoOggi = () => testoBlocco('oggi').replace(/\s+/g, ' ').trim();
+    const isUtenti = (r: { url: string }) => r.url === `${API}/admin/users`;
+
+    it('dice a che ora è la live e chi la conduce', async () => {
+      await flushAll({ live: [live({ hostUserId: 'c1' })] });
+      for (const req of http.match(isUtenti)) {
+        const coach = req.request.params.get('role') === 'COACH';
+        req.flush({
+          items: coach
+            ? [{ id: 'c1', email: 'jin@bff.it', nickname: 'Jin', role: 'COACH' }]
+            : [],
+          total: 1,
+          page: 1,
+          limit: 100,
+          totalPages: 1,
+        });
+      }
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(testoOggi()).toMatch(/Live (alle \d\d:\d\d|in corso)/);
+      expect(testoOggi()).toContain('Review mani · conduce Jin');
+    });
+
+    it('⚠️ senza un conduttore lo dice: è chi chiude la sala', async () => {
+      await flushAll({ live: [live()] });
+      http.expectNone(isUtenti);
+      expect(testoOggi()).toContain('nessuno indicato per condurla');
+    });
+
+    it('senza live oggi dice quando è la prossima', async () => {
+      const fra3 = new Date(Date.now() + 3 * 86_400_000).toISOString();
+      await flushAll({ live: [live({ startsAt: fra3 })] });
+      expect(testoOggi()).toContain('Nessuna live oggi');
+      expect(testoOggi()).toMatch(/La prossima: \S+ \d+ \S+/);
+    });
+
+    it('una live già chiusa non è «di oggi»', async () => {
+      await flushAll({ live: [live({ ended: true })] });
+      expect(testoOggi()).toContain('Nessuna live oggi');
+      expect(testoOggi()).toContain('Nessuna in programma');
+    });
+
+    it('se la lettura non riesce lo dice, e offre di riprovare', async () => {
+      await flushAll({ live: null });
+      expect(testoOggi()).toContain('Non so se oggi');
+      blocco('oggi').querySelector<HTMLButtonElement>('button')!.click();
+      http.expectOne(isLive).flush([]);
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(testoOggi()).toContain('Nessuna live oggi');
+    });
+
+    it('gli ordini da spedire portano dritti all’elenco degli ordini', async () => {
+      await flushAll({ ordini: 2 });
+      expect(testoOggi()).toContain('2 ordini da spedire');
+      expect(hrefs()).toContain('/admin/negozio?vista=ordini');
+    });
   });
 
   it('una registrazione non riuscita si legge per prima; senza, la riga non c’è', async () => {
@@ -457,7 +552,15 @@ describe('AdminOverviewComponent (Panoramica)', () => {
       );
 
     const prima = misura();
-    expect(Object.keys(prima)).toEqual(['code', 'dafare', 'mese', 'staking', 'abbonati', 'azioni']);
+    expect(Object.keys(prima)).toEqual([
+      'code',
+      'oggi',
+      'abbonati',
+      'dafare',
+      'mese',
+      'staking',
+      'azioni',
+    ]);
 
     // tanti dati quanti scheletri: 3 voci «da fare», 6 + 3 + 4 tessere, 8 azioni
     await flushAll({
@@ -602,10 +705,11 @@ describe('AdminOverviewComponent (Panoramica)', () => {
       (t) => `${t.tagName.toLowerCase()}:${t.textContent?.trim()}`,
     );
     expect(titoli).toEqual([
+      'h2:Oggi',
+      'h2:Abbonati',
       'h2:Da fare nei conteggi',
       'h2:Conteggi di settembre 2026',
       'h2:Registro staking',
-      'h2:Abbonati',
       'h2:Ultime azioni admin',
     ]);
     expect(el().querySelector('h1, h3, h4')).toBeNull();
@@ -959,7 +1063,9 @@ describe('AdminOverviewComponent (Panoramica)', () => {
     expect(h).toContain('/admin/replayer');
     expect(h).toContain('/admin/log');
     expect(h).toContain('/admin/stakings');
-    expect(h).toContain('/admin/iscritti');
+    expect(h).toContain('/admin/iscritti?vista=abbonati');
+    // «In scadenza» apre i NOMI, non un altro numero.
+    expect(h).toContain('/admin/iscritti?vista=abbonati&entro=7');
     expect(h).toContain('/admin/statistiche');
     expect(h).toContain('/admin/statistiche?vista=abbonati');
     expect(h).toContain('/admin/statistiche?vista=incassi');

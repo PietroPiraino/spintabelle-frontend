@@ -152,6 +152,13 @@
   min-width: 0;
 }
 
+.admin-shell__puntino {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--copper-500);
+}
+
 .admin-shell__badge {
   font-family: var(--font-mono);
   font-size: 0.68rem;

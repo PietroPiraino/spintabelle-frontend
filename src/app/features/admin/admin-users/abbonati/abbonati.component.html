@@ -1,0 +1,290 @@
+<div class="admin-users">
+  <div class="admin-barra">
+    <h2 class="admin-barra__titolo">Abbonati</h2>
+    <input
+      type="search"
+      class="input admin-barra__campo"
+      placeholder="Cerca per email o nickname…"
+      aria-label="Cerca fra gli abbonati"
+      [value]="ricerca()"
+      (input)="ricerca.set($any($event.target).value)"
+    />
+    <select
+      #ord
+      class="input admin-user__role"
+      aria-label="Ordina gli abbonati"
+      (change)="ordine.set($any(ord.value))"
+    >
+      <option value="scadenza">Prima chi scade</option>
+      <option value="accesso">Prima chi non entra da più tempo</option>
+    </select>
+    <button
+      type="button"
+      class="btn btn--ghost btn--sm ab__giorni"
+      aria-haspopup="dialog"
+      [disabled]="!elenco()"
+      (click)="apriGiorni()"
+    >
+      Aggiungi giorni a tutti
+    </button>
+  </div>
+
+  @if (feedback()) {
+    <div class="form-feedback is-success" role="status">{{ feedback() }}</div>
+  }
+  @if (error()) {
+    <div class="form-feedback is-error" role="alert">
+      {{ error() }}
+      <button type="button" class="btn btn--ghost btn--sm" (click)="carica()">
+        Riprova
+      </button>
+    </div>
+  }
+
+  @if (!elenco() && loading()) {
+    <div class="spinner" role="status" aria-label="Caricamento abbonati"></div>
+  } @else if (elenco(); as e) {
+    <app-filtro
+      etichetta="Filtra per scadenza"
+      [voci]="vociEntro()"
+      [scelto]="entro()"
+      (scegli)="entro.set($event)"
+    />
+
+    @if (attivi().length === 0) {
+      <p class="admin-nota">
+        {{
+          e.attivi.length === 0
+            ? 'Nessun abbonato in questo momento.'
+            : 'Nessun abbonato con questi filtri.'
+        }}
+      </p>
+    } @else {
+      <ng-container
+        *ngTemplateOutlet="
+          tabella;
+          context: { $implicit: attivi(), titolo: 'Abbonati', quando: 'Scade il' }
+        "
+      />
+    }
+
+    @if (scaduti().length > 0) {
+      <h3 class="ab__titolo">Scaduti negli ultimi 30 giorni</h3>
+      <ng-container
+        *ngTemplateOutlet="
+          tabella;
+          context: {
+            $implicit: scaduti(),
+            titolo: 'Abbonamenti scaduti negli ultimi 30 giorni',
+            quando: 'Scaduto il',
+          }
+        "
+      />
+    }
+  }
+</div>
+
+<!-- Un solo punto di montaggio per le due tabelle: stesse colonne, stesse regole. -->
+<ng-template
+  #tabella
+  let-righe
+  let-titolo="titolo"
+  let-quando="quando"
+>
+  <div class="admin-table__scroll">
+    <table class="admin-table admin-table--etichettata admin-table--compatta ab__tabella">
+      <caption class="visually-hidden">
+        {{ titolo }}
+      </caption>
+      <thead>
+        <tr>
+          <th scope="col" class="admin-table__c-primo">Persona</th>
+          <th scope="col">{{ quando }}</th>
+          <th scope="col">Ultimo accesso</th>
+          <th scope="col">Ultima live</th>
+          <th scope="col" class="is-num">Lezioni, 30 giorni</th>
+          <th scope="col" class="admin-table__c-ultimo">
+            <span class="visually-hidden">Azioni</span>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (r of righe; track r.id) {
+          <tr>
+            <th scope="row" class="admin-table__c-primo">
+              <span class="admin-table__ident">
+                <span class="admin-table__ident-riga">
+                  <strong [title]="r.email">{{ nome(r) }}</strong>
+                </span>
+                <span
+                  class="admin-table__sub"
+                  [title]="r.nickname ? r.email : ''"
+                >
+                  @if (r.abbonatoDal) {
+                    abbonato dal {{ r.abbonatoDal | date: 'dd MMM yyyy' }}
+                  } @else {
+                    prima data non registrata
+                  }
+                </span>
+              </span>
+            </th>
+            <td [attr.data-etichetta]="quando">
+              @if (r.scadeIl) {
+                {{ r.scadeIl | date: 'dd MMM yyyy' }}
+              } @else {
+                <span class="is-vuota">Senza scadenza</span>
+              }
+            </td>
+            <td data-etichetta="Ultimo accesso">
+              @if (r.ultimoAccesso) {
+                {{ r.ultimoAccesso | date: 'dd MMM yyyy' }}
+              } @else {
+                <span class="is-vuota">Mai</span>
+              }
+            </td>
+            <td data-etichetta="Ultima live">
+              @if (r.ultimaLive) {
+                {{ r.ultimaLive | date: 'dd MMM yyyy' }}
+              } @else {
+                <span class="is-vuota">Nessuna</span>
+              }
+            </td>
+            <td class="is-num" data-etichetta="Lezioni, 30 giorni">
+              {{ r.lezioni30 }}
+            </td>
+            <td class="admin-table__c-ultimo">
+              <button
+                type="button"
+                class="admin-ico"
+                aria-haspopup="dialog"
+                [attr.aria-label]="'Gestisci ' + nome(r)"
+                title="Gestisci"
+                (click)="apri.emit(r)"
+              >
+                <app-icon name="more-vertical" [size]="18" />
+              </button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</ng-template>
+
+@if (giorniAperto()) {
+  <app-modal
+    titolo="Aggiungi giorni a tutti gli abbonati"
+    [sottotitolo]="
+      destinatari().length === 1
+        ? '1 abbonato con una scadenza'
+        : destinatari().length + ' abbonati con una scadenza'
+    "
+    [sporco]="sporco()"
+    [salvando]="salvando()"
+    (chiusa)="chiudiGiorni()"
+  >
+    @if (erroreGiorni()) {
+      <p moEsito class="form-feedback is-error" role="alert">
+        {{ erroreGiorni() }}
+      </p>
+    }
+    <form
+      id="giorni-form"
+      class="admin-modale admin-modale__corpo"
+      [formGroup]="form"
+      (ngSubmit)="chiediConferma()"
+    >
+      <div class="row admin-panel__row">
+        <div class="field" style="margin: 0">
+          <label for="gx-giorni">Giorni in più</label>
+          <input
+            id="gx-giorni"
+            type="number"
+            class="input"
+            formControlName="giorni"
+            min="1"
+            max="60"
+          />
+        </div>
+        <div class="field" style="margin: 0; flex: 1 1 16rem">
+          <label for="gx-motivo">Motivo</label>
+          <input
+            id="gx-motivo"
+            type="text"
+            class="input"
+            formControlName="motivo"
+            maxlength="200"
+            placeholder="Es. Pausa delle feste"
+            aria-describedby="gx-motivo-aiuto"
+          />
+        </div>
+        <p class="admin-nota admin-panel__aiuto" id="gx-motivo-aiuto">
+          Il motivo lo legge l'abbonato nell'email.
+        </p>
+      </div>
+
+      <label class="row admin-panel__check ab__avvisa">
+        <input type="checkbox" formControlName="avvisa" />
+        <span>Avvisa ognuno per email, con la sua data nuova</span>
+      </label>
+
+      @if (destinatari().length === 0) {
+        <p class="admin-nota">
+          Nessun abbonato ha una scadenza: non c'è niente da spostare.
+        </p>
+      } @else {
+        <ul class="ab__anteprima" aria-label="Scadenze di oggi e scadenze nuove" tabindex="0">
+          @for (r of destinatari(); track r.id) {
+            <li>
+              <strong>{{ nome(r) }}</strong>
+              <span class="ab__date">
+                {{ r.scadeIl | date: 'dd MMM yyyy' }}
+                @if (giorni(); as g) {
+                  → {{ nuovaScadenza(r, g) | date: 'dd MMM yyyy' }}
+                }
+              </span>
+            </li>
+          }
+        </ul>
+      }
+    </form>
+
+    <div class="row admin-panel__actions admin-modale__piede" moPiede>
+      @if (confermaGiorni()) {
+        <span class="admin-nota">
+          {{ giorni() }} giorni a {{ destinatari().length }}
+          {{ destinatari().length === 1 ? 'persona' : 'persone' }}:
+          confermi?
+        </span>
+        <button
+          type="button"
+          class="btn btn--ghost btn--sm"
+          [disabled]="salvando()"
+          (click)="confermaGiorni.set(false)"
+        >
+          No, rivedo
+        </button>
+        <button
+          type="button"
+          class="btn btn--primary btn--sm"
+          [disabled]="salvando()"
+          (click)="aggiungi()"
+        >
+          {{ salvando() ? 'Aggiungo…' : 'Sì, aggiungi' }}
+        </button>
+      } @else {
+        <button type="button" class="btn btn--ghost btn--sm" (click)="chiudiGiorni()">
+          Annulla
+        </button>
+        <button
+          type="submit"
+          form="giorni-form"
+          class="btn btn--primary btn--sm"
+          [disabled]="destinatari().length === 0"
+        >
+          Continua
+        </button>
+      }
+    </div>
+  </app-modal>
+}

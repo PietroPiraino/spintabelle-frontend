@@ -23,6 +23,7 @@
 // Uso:
 //   npx playwright install chromium      (una volta)
 //   node scripts/check-admin-tabelle.mjs
+//   SOLO=live,lezioni,panoramica node scripts/check-admin-tabelle.mjs   (solo quelle)
 //   BASE=http://localhost:4300 ADMIN_EMAIL=… ADMIN_PASS=… node scripts/check-admin-tabelle.mjs
 
 import { chromium } from 'playwright';
@@ -52,7 +53,7 @@ const STRETTO = 390;
 // densa, che è l'unica ragione per cui non è un elenco di card.
 const RIGA_MAX = 46;
 
-const SEZIONI = [
+const TUTTE = [
   'lezioni',
   'live',
   'news',
@@ -84,6 +85,14 @@ const SEZIONI = [
   'statistiche',
   '',
 ];
+
+// Il giro intero dura diversi minuti: dopo una modifica a due sezioni se ne
+// guardano due. Un nome sbagliato si ferma qui, o il giro direbbe «tutto bene»
+// senza aver guardato niente.
+const SOLO = process.env.SOLO?.split(',').map((s) => (s === 'panoramica' ? '' : s));
+const sconosciute = SOLO?.filter((s) => !TUTTE.includes(s)) ?? [];
+if (sconosciute.length) throw new Error(`Sezioni sconosciute: ${sconosciute.join(', ')}`);
+const SEZIONI = SOLO ?? TUTTE;
 
 /**
  * L'URL di una sezione. ⚠️ La Panoramica è il segmento VUOTO: senza il taglio

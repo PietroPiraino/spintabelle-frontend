@@ -312,6 +312,34 @@
   }
 }
 
+// Tabelle con molte colonne corte (date, numeri): sul largo le INTESTAZIONI vanno
+// a capo, o a 1100px la tabella sfonda per colpa loro; sullo stretto il comando
+// sta accanto al nome, invece di occupare una riga sua in fondo al blocco.
+.admin-table--compatta thead th {
+  white-space: normal;
+}
+
+@media (max-width: #{s.$bp-tabella-blocchi}) {
+  .admin-table--compatta {
+    .admin-table__c-primo {
+      flex: 1 1 0;
+      min-width: 0;
+    }
+
+    // Ogni valore su una riga sua: accanto al comando, una data stringerebbe il
+    // nome fino a una parola per riga.
+    td {
+      order: 2;
+      flex: 1 1 100%;
+    }
+
+    .admin-table__c-ultimo {
+      order: 1;
+      flex: none;
+    }
+  }
+}
+
 // La nota che dice dove sono finite le colonne nascoste: solo sullo stretto.
 .admin-table__nota-mobile {
   display: none;

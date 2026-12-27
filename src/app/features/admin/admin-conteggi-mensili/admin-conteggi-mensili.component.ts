@@ -5,6 +5,7 @@ import {
   computed,
   DestroyRef,
   effect,
+  HostListener,
   inject,
   input,
   signal,
@@ -614,21 +615,92 @@ export class AdminConteggiMensiliComponent {
    * importo, e un pulsante «Salva» acceso perché qualcuno ha aggiunto uno zero
    * insegna a premerlo senza motivo.
    */
-  protected readonly sporcoRakeback = computed(() => {
+  private readonly righeSporche = computed(() => {
     const d = this.dett();
-    if (!d) return false;
+    if (!d) return [] as string[];
     const b = this.bozza();
-    return d.righe.some((r) => {
-      const v = b[r.contoId];
-      if (!v) return false;
-      return (
-        (parseImportoInCent(v.rake) ?? 0) !== r.rakeGeneratoCent ||
-        (parseImportoInCent(v.pagato) ?? 0) !== r.pagatoAlPlayerCent ||
-        (v.metodo || undefined) !== r.metodoPagamento ||
-        (v.nota || undefined) !== r.nota
-      );
-    });
+    return d.righe
+      .filter((r) => {
+        const v = b[r.contoId];
+        if (!v) return false;
+        return (
+          (parseImportoInCent(v.rake) ?? 0) !== r.rakeGeneratoCent ||
+          (parseImportoInCent(v.pagato) ?? 0) !== r.pagatoAlPlayerCent ||
+          (v.metodo || undefined) !== r.metodoPagamento ||
+          (v.nota || undefined) !== r.nota
+        );
+      })
+      .map((r) => r.contoId);
   });
+
+  protected readonly sporcoRakeback = computed(
+    () => this.righeSporche().length > 0,
+  );
+
+  protected readonly testoDaSalvare = computed(() => {
+    const n = this.righeSporche().length;
+    return n === 1 ? '1 riga da salvare' : `${n} righe da salvare`;
+  });
+
+  // ── Uscire con dei numeri non salvati ────────────────────────────────────
+
+  /**
+   * Cosa si perderebbe uscendo adesso, in parole. Vuoto = niente.
+   *
+   * ⚠️ Copre TUTTI i campi che si scrivono qui e si salvano con un pulsante, non
+   * solo il rakeback: per chi li ha digitati sono la stessa perdita.
+   */
+  protected readonly daSalvare = computed(() => {
+    const voci: string[] = [];
+    const righe = this.righeSporche().length;
+    if (righe)
+      voci.push(righe === 1 ? '1 riga di rakeback' : `${righe} righe di rakeback`);
+    if (this.sporcoStakati()) voci.push('il conteggio degli stakati');
+    if (this.fisseCompilate().length) voci.push('le spese fisse');
+    if (this.regolazioniCompilate().length)
+      voci.push('i movimenti coi giocatori');
+    return voci;
+  });
+
+  /** La domanda aperta: chi l'ha fatta aspetta sì o no. */
+  protected readonly uscita = signal<{ rispondi: (ok: boolean) => void } | null>(
+    null,
+  );
+
+  /** Vero se si può lasciare la pagina (o il mese) senza perdere niente. */
+  puoUscire(): boolean | Promise<boolean> {
+    if (!this.daSalvare().length) return true;
+    // Una domanda alla volta: se ne arriva un'altra, la prima vale «resta».
+    this.uscita()?.rispondi(false);
+    return new Promise<boolean>((risolvi) =>
+      this.uscita.set({
+        rispondi: (ok) => {
+          this.uscita.set(null);
+          risolvi(ok);
+        },
+      }),
+    );
+  }
+
+  /** Chiudere la scheda del browser, o ricaricare: qui parla il browser. */
+  @HostListener('window:beforeunload', ['$event'])
+  protected primaDiChiudere(e: Event): void {
+    if (this.daSalvare().length) e.preventDefault();
+  }
+
+  /**
+   * Il cambio di mese dalla tendina.
+   *
+   * ⚠️ La tendina torna subito sul mese aperto: finché non si è deciso, quello
+   * a schermo è ancora lui, e una tendina avanti mentirebbe.
+   */
+  protected async cambiaMese(sel: HTMLSelectElement): Promise<void> {
+    const voluto = sel.value;
+    if (this.daSalvare().length) sel.value = this.mese()?.id ?? voluto;
+    if (!(await this.puoUscire())) return;
+    this.bozzaStakati.set({});
+    this.scegliMese(voluto);
+  }
 
   /** Le righe con un importo digitato che non è un importo. */
   protected readonly righeNonValide = computed(() => {
@@ -932,6 +1004,12 @@ export class AdminConteggiMensiliComponent {
    * deep-link): una lettura non può rendere vecchio il conguaglio.
    */
   private applica(d: DettaglioMese, invalidaSoci = true): void {
+    // ⚠️ Prima di sostituire il mese: sullo STESSO mese ciò che è stato scritto
+    // e non salvato resta. Senza, registrare una spesa o un incasso buttava via
+    // la colonna del rake digitata nell'altra scheda, senza dirlo.
+    const stesso = this.dett()?.mese.id === d.mese.id;
+    const tenute = new Set(stesso ? this.righeSporche() : []);
+    const scritte = this.bozza();
     this.dett.set(d);
     this.loading.set(false);
     // ⚠️⚠️ Il conguaglio si INVALIDA qui, e non in ognuna delle mutazioni.
@@ -948,6 +1026,10 @@ export class AdminConteggiMensiliComponent {
     if (invalidaSoci) this.soci.set(null);
     const b: Record<string, BozzaRiga> = {};
     for (const r of d.righe) {
+      if (tenute.has(r.contoId)) {
+        b[r.contoId] = scritte[r.contoId];
+        continue;
+      }
       b[r.contoId] = {
         rake: r.rakeGeneratoCent ? this.euro(r.rakeGeneratoCent) : '',
         pagato: r.pagatoAlPlayerCent ? this.euro(r.pagatoAlPlayerCent) : '',
@@ -956,15 +1038,28 @@ export class AdminConteggiMensiliComponent {
       };
     }
     this.bozza.set(b);
-    // ⚠️ La bozza delle spese fisse si AZZERA e non si risemina: quelle righe
-    // un importo non ce l'hanno (è il motivo per cui sono in coda), e dopo un
-    // salvataggio riuscito quelle registrate non sono più nell'elenco.
-    this.bozzaFisse.set({});
+    // ⚠️ La bozza delle spese fisse NON si risemina: quelle righe un importo non
+    // ce l'hanno (è il motivo per cui sono in coda). Restano solo quelle ancora
+    // in coda: dopo un salvataggio riuscito le registrate non ci sono più.
+    const inCoda = new Set(
+      stesso ? (d.speseFisseDaRegistrare ?? []).map((s) => s.ricorrenteId) : [],
+    );
+    this.bozzaFisse.update((v) =>
+      Object.fromEntries(Object.entries(v).filter(([id]) => inCoda.has(id))),
+    );
     this.erroreFisse.set(null);
-    // ⚠️ Stessa ragione: una riga appena regolata esce da `daIncassare()`, e
-    // riseminarla lascerebbe nel campo un importo che non ha più un posto dove
-    // essere salvato.
-    this.bozzaRegolazioni.set({});
+    // ⚠️ Stessa ragione: una riga appena regolata esce da `daIncassare()`, e il
+    // suo importo non ha più un posto dove essere salvato.
+    const daRegolare = new Set(
+      stesso
+        ? d.stakati
+            .filter((r) => r.daRegolareCent !== 0 && r.regolatoCent === undefined)
+            .map((r) => r.id)
+        : [],
+    );
+    this.bozzaRegolazioni.update((v) =>
+      Object.fromEntries(Object.entries(v).filter(([id]) => daRegolare.has(id))),
+    );
     this.erroreRegolazioni.set(null);
   }
 
@@ -1390,6 +1485,8 @@ export class AdminConteggiMensiliComponent {
     this.api.salvaRakeback(m.id, righe).subscribe({
       next: (nuovo) => {
         this.salvando.set(false);
+        // Tutto salvato: i campi si riscrivono coi numeri del server.
+        this.bozza.set({});
         this.applica(nuovo);
         this.toast.success('Colonna salvata.');
       },

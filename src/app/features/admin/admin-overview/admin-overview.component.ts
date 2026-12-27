@@ -2,6 +2,7 @@ import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   inject,
   signal,
 } from '@angular/core';
@@ -10,13 +11,19 @@ import {
   AdminActionLogEntry,
   AdminStatsView,
   CruscottoConteggi,
+  LiveSession,
   VoceDaFare,
 } from '../../../core/models/api.models';
 import { AdminConteggiService } from '../../../core/services/admin-conteggi.service';
 import { AdminPendingService } from '../../../core/services/admin-pending.service';
 import { AdminStatsService } from '../../../core/services/admin-stats.service';
 import { AdminUsersService } from '../../../core/services/admin-users.service';
+import { LiveService } from '../../../core/services/live.service';
 import { apiErrorMessage } from '../../../core/utils/http-error';
+import {
+  orologio,
+  statoSessione,
+} from '../../../shared/live/stato-sessione';
 import { IconComponent } from '../../../shared/ui/icon/icon.component';
 import { actionLabel } from '../action-labels';
 import { testoEv } from '../admin-stakings/staking-format';
@@ -26,7 +33,33 @@ import {
   formattaEur,
   formattaIntero,
 } from '../denaro';
+import { Conduttore, elencoConduttori } from '../conduttori';
 import { cassaLabel } from '../metodo-pagamento';
+
+/** Il giorno di calendario in Italia: «oggi» non dipende dal fuso del computer. */
+const GIORNO_ROMA = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Europe/Rome',
+});
+const ORA_ROMA = new Intl.DateTimeFormat('it-IT', {
+  timeZone: 'Europe/Rome',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+const GIORNO_E_ORA_ROMA = new Intl.DateTimeFormat('it-IT', {
+  timeZone: 'Europe/Rome',
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
+/** Una riga del blocco «Oggi». */
+interface RigaOggi {
+  chiave: string;
+  strong: string;
+  span: string;
+}
 
 /**
  * Le schede dei Conteggi che una tessera o una voce «da fare» apre col
@@ -66,7 +99,7 @@ function conImporto(
 /**
  * Panoramica: la home della dashboard admin.
  *
- * QUATTRO fonti dati indipendenti, ognuna con loading/errore propri — un
+ * CINQUE fonti dati indipendenti, ognuna con loading/errore propri — un
  * guasto di una non spegne le altre (stesso patto della sezione Statistiche):
  *  1. `GET /admin/conteggi/cruscotto` (dal 13/09/2026): la coda «da fare», il
  *     mese contabile, il credito dei soci e il registro staking — UNA lettura,
@@ -75,7 +108,9 @@ function conImporto(
  *  3. il log admin (prime voci) per la striscia «Ultime azioni»;
  *  4. `AdminPendingService` per le card «in attesa» (gli stessi conteggi dei
  *     badge in sidebar — ⚠️ refresh NON forzato: il min-interval del service
- *     assorbe il doppione con la shell, che li ha appena chiesti).
+ *     assorbe il doppione con la shell, che li ha appena chiesti);
+ *  5. `GET /live` per la live di oggi (27/12/2026), più admin e coach solo
+ *     quando serve il nome di chi conduce.
  *
  * ⚠️ Niente `/admin/stats/video` qui: dietro c'è una chiamata di rete a Bunny,
  * resta nella sezione Statistiche col suo pannello che fallisce da solo.
@@ -111,6 +146,7 @@ export class AdminOverviewComponent {
   private readonly conteggiApi = inject(AdminConteggiService);
   private readonly statsApi = inject(AdminStatsService);
   private readonly usersApi = inject(AdminUsersService);
+  private readonly liveApi = inject(LiveService);
   protected readonly pending = inject(AdminPendingService);
 
   protected readonly cruscotto = signal<CruscottoConteggi | null>(null);
@@ -124,6 +160,64 @@ export class AdminOverviewComponent {
   protected readonly actions = signal<AdminActionLogEntry[] | null>(null);
   protected readonly actionsLoading = signal(false);
   protected readonly actionsError = signal<string | null>(null);
+
+  /** Le sessioni in corso e in programma; `null` finché non arrivano. */
+  private readonly live = signal<LiveSession[] | null>(null);
+  protected readonly liveCaricate = computed(() => this.live() !== null);
+  protected readonly liveErrore = signal(false);
+  private readonly conduttori = signal<Conduttore[] | null>(null);
+  private readonly adesso = orologio();
+
+  /** Quelle ancora da fare, dalla più vicina. */
+  private readonly liveDaFare = computed(() =>
+    (this.live() ?? []).filter(
+      (s) => statoSessione(s, this.adesso()) !== 'terminata',
+    ),
+  );
+
+  private readonly liveDiOggi = computed(() => {
+    const oggi = GIORNO_ROMA.format(this.adesso());
+    return this.liveDaFare().filter(
+      (s) =>
+        statoSessione(s, this.adesso()) === 'ora' ||
+        GIORNO_ROMA.format(new Date(s.startsAt)) === oggi,
+    );
+  });
+
+  /**
+   * Le righe «live» del blocco «Oggi»: una per sessione, o una sola che dice
+   * che oggi non ce n'è e quando sarà la prossima.
+   */
+  protected readonly righeLive = computed<RigaOggi[]>(() => {
+    const oggi = this.liveDiOggi();
+    if (oggi.length)
+      return oggi.map((s) => ({
+        chiave: s.id,
+        strong:
+          statoSessione(s, this.adesso()) === 'ora'
+            ? 'Live in corso'
+            : `Live alle ${ORA_ROMA.format(new Date(s.startsAt))}`,
+        span: `${s.title} · ${this.chiConduce(s)}`,
+      }));
+    const prossima = this.liveDaFare()[0];
+    return [
+      {
+        chiave: 'nessuna',
+        strong: 'Nessuna live oggi',
+        span: prossima
+          ? `La prossima: ${GIORNO_E_ORA_ROMA.format(new Date(prossima.startsAt))}`
+          : 'Nessuna in programma',
+      },
+    ];
+  });
+
+  private chiConduce(s: LiveSession): string {
+    if (s.mode !== 'LIVEKIT') return s.platform || 'fuori dal sito';
+    if (!s.hostUserId) return 'nessuno indicato per condurla';
+    const elenco = this.conduttori();
+    const c = elenco?.find((x) => x.id === s.hostUserId);
+    return c ? `conduce ${c.nome}` : 'conduttore indicato';
+  }
 
   /**
    * Guardie di sequenza: «Riprova» premuto due volte manda due richieste, e
@@ -151,6 +245,7 @@ export class AdminOverviewComponent {
     this.loadCruscotto();
     this.loadStats();
     this.loadActions();
+    this.loadLive();
     // NON forzato: al primo ingresso la shell li ha appena chiesti e il
     // min-interval assorbe il doppione (2 chiamate, non 4); tornando qui da
     // un'altra sezione il service decide da solo se sono da rinfrescare.
@@ -194,6 +289,23 @@ export class AdminOverviewComponent {
           apiErrorMessage(err, 'Caricamento statistiche non riuscito.'),
         );
       },
+    });
+  }
+
+  protected loadLive(): void {
+    this.liveErrore.set(false);
+    this.liveApi.getSessions().subscribe({
+      next: (sessioni) => {
+        this.live.set(sessioni);
+        // Il nome serve solo se oggi c'è una sessione con un conduttore.
+        if (!this.liveDiOggi().some((s) => s.hostUserId)) return;
+        elencoConduttori(this.usersApi).subscribe({
+          next: (c) => this.conduttori.set(c),
+          // Senza nome la riga resta vera: «conduttore indicato».
+          error: () => undefined,
+        });
+      },
+      error: () => this.liveErrore.set(true),
     });
   }
 

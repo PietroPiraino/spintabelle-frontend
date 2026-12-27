@@ -26,11 +26,6 @@
   @if (!sessions() && listLoading()) {
     <div class="spinner" role="status" aria-label="Caricamento"></div>
   } @else if (sessions()) {
-    <p class="admin-nota admin-table__nota-mobile">
-      Piattaforma, durata e stato della registrazione sono nella scheda di ogni
-      sessione.
-    </p>
-
     <!--
       ⚠️ DUE blocchi, e l'ordine è il punto: il server manda le sessioni
       con `startsAt` DECRESCENTE quando l'admin chiede anche le passate, cioè
@@ -52,7 +47,6 @@
               <th scope="col" class="admin-table__c-primo">Sessione</th>
               <th scope="col">Quando</th>
               <th scope="col">Stato</th>
-              <th scope="col" class="admin-table__solo-largo">Argomento</th>
               <th scope="col" class="admin-table__c-ultimo">
                 <span class="visually-hidden">Azioni</span>
               </th>
@@ -98,7 +92,6 @@
                   <th scope="col" class="admin-table__c-primo">Sessione</th>
                   <th scope="col">Quando</th>
                   <th scope="col">Stato</th>
-                  <th scope="col" class="admin-table__solo-largo">Argomento</th>
                   <th scope="col" class="admin-table__c-ultimo">
                     <span class="visually-hidden">Azioni</span>
                   </th>
@@ -136,9 +129,13 @@
       </span>
     </th>
     <td>
-      {{ s.startsAt | date: 'dd MMM yyyy · HH:mm' }}
-      @if (stato(s) === 'imminente' || stato(s) === 'programmata') {
-        <span class="admin-item__meta">· {{ quando(s) }}</span>
+      @if (stato(s) === 'terminata') {
+        {{ s.startsAt | date: 'dd MMM yyyy · HH:mm' }}
+      } @else {
+        {{ s.startsAt | date: 'EEE d MMM · HH:mm' }}
+        @if (quandoBreve(s); as q) {
+          <span class="admin-item__meta">· {{ q }}</span>
+        }
       }
     </td>
     <td>
@@ -150,25 +147,30 @@
           <span class="badge badge--free">Imminente</span>
         }
         @case ('terminata') {
-          <span class="badge badge--tag">Terminata</span>
+          <!-- La tabella dice già «passate»: qui conta la registrazione. -->
+          @switch (s.recordingState) {
+            @case ('READY') {
+              <span class="badge badge--free">Da pubblicare</span>
+            }
+            @case ('FAILED') {
+              <span class="badge badge--premium">Non riuscita</span>
+            }
+            @case ('DONE') {
+              <span class="badge badge--tag">Pubblicata</span>
+            }
+            @default {
+              <span class="badge badge--tag">Terminata</span>
+            }
+          }
         }
         @default {
           <span class="badge badge--tag">In programma</span>
         }
       }
-      @if (
-        s.mode === 'LIVEKIT' && s.recordingState && s.recordingState !== 'NONE'
-      ) {
+      @if (registrazioneInCorso(s)) {
         <span class="admin-item__meta">
           · {{ recLabel(s.recordingState) }}
         </span>
-      }
-    </td>
-    <td class="admin-table__solo-largo">
-      @if (s.stakes === 'HIGH') {
-        <span class="badge">High</span>
-      } @else {
-        <span class="badge">Low</span>
       }
     </td>
     <td class="admin-table__c-ultimo">
@@ -217,6 +219,9 @@
     [salvando]="saving()"
     (chiusa)="cancelEdit()"
   >
+    @if (notaForm(); as n) {
+      <p moEsito class="form-feedback is-success" role="status">{{ n }}</p>
+    }
     <div class="admin-modale">
       @if (error()) {
         <div class="form-feedback is-error" role="alert">{{ error() }}</div>
@@ -350,7 +355,7 @@
               </option>
             }
             @for (c of conduttori() ?? []; track c.id) {
-              <option [value]="c.id">{{ c.etichetta }}</option>
+              <option [value]="c.id">{{ c.nome }} · {{ c.ruolo }}</option>
             }
           </select>
           <p id="hostUserId-aiuto" class="field-hint">
@@ -448,7 +453,7 @@
       }
     </div>
 
-    <div class="row admin-panel__actions" moPiede>
+    <div class="row admin-panel__actions admin-modale__piede" moPiede>
       <button
         type="button"
         class="btn btn--ghost"
@@ -457,6 +462,26 @@
       >
         Annulla
       </button>
+      @if (editingId()) {
+        <button
+          type="button"
+          class="btn btn--ghost"
+          title="Una sessione nuova con gli stessi dati, una settimana dopo"
+          [disabled]="saving()"
+          (click)="duplica()"
+        >
+          Duplica
+        </button>
+      } @else {
+        <button
+          type="button"
+          class="btn btn--ghost"
+          [disabled]="saving()"
+          (click)="submit(true)"
+        >
+          Crea e aggiungi un'altra
+        </button>
+      }
       <button
         type="submit"
         class="btn btn--primary"

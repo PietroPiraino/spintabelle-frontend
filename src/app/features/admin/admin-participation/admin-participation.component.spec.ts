@@ -130,7 +130,13 @@ describe('AdminParticipationComponent', () => {
       .click();
 
   /** Risponde all'elenco delle presenze (la scheda che si apre per prima). */
-  const rispondiPresenze = async (items: LiveSession[]) => {
+  const rispondiPresenze = async (
+    items: LiveSession[],
+    righe: unknown[] | null = [],
+  ) => {
+    const req = http.expectOne(`${API}/live/presenze`);
+    if (righe) req.flush(righe);
+    else req.flush('boom', { status: 500, statusText: 'Server Error' });
     http.expectOne((r) => r.url === `${API}/live`).flush(items);
     await stabilizza();
   };
@@ -518,6 +524,28 @@ describe('AdminParticipationComponent', () => {
       http.expectOne((r) => r.url === `${API}/lessons/l1/views`).flush([]);
       await stabilizza();
       expect(testo()).toContain("Nessuno l'ha ancora aperta");
+    });
+  });
+
+  describe('presenti e minuti medi, senza aprire ogni sessione', () => {
+    const celle = () =>
+      [...fixture.nativeElement.querySelectorAll('tbody td.is-num')].map(
+        (c: HTMLElement) => c.textContent!.trim(),
+      );
+
+    it('stampa i due numeri della sessione giusta', async () => {
+      await rispondiPresenze(
+        [sessione({ id: 's1' }), sessione({ id: 's2', startsAt: '2026-07-01T18:00:00.000Z' })],
+        [{ sessionId: 's1', presenti: 7, mediaMinuti: 62 }],
+      );
+      expect(celle().slice(0, 2)).toEqual(['7', '62']);
+      // Nessuna riga = nessuno è entrato: zero presenti, ma nessuna media.
+      expect(celle().slice(3, 5)).toEqual(['0', '—']);
+    });
+
+    it('⚠️ se la lettura non riesce scrive «—», mai uno zero inventato', async () => {
+      await rispondiPresenze([sessione()], null);
+      expect(celle().slice(0, 2)).toEqual(['—', '—']);
     });
   });
 });

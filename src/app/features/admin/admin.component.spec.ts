@@ -30,11 +30,12 @@ describe('AdminComponent (shell dashboard)', () => {
     r.url === `${API}/admin/canale/pending-count`;
   const isRegistrazioni = (r: { url: string }) =>
     r.url === `${API}/live/pending-count`;
+  const isOrdini = (r: { url: string }) => r.url === `${API}/admin/shop/orders`;
 
   const el = () => fixture.nativeElement as HTMLElement;
   const text = () => el().textContent ?? '';
 
-  /** Risponde ai SEI conteggi del costruttore (`AdminPendingService`). */
+  /** Risponde ai SETTE conteggi del costruttore (`AdminPendingService`). */
   const flushPending = async (
     richieste: number | null,
     inVerifica: number | null,
@@ -42,6 +43,7 @@ describe('AdminComponent (shell dashboard)', () => {
     segnalazioni: number | null = 0,
     canale: number | null = 0,
     registrazioni = 0,
+    ordini = 0,
   ) => {
     const reqRichieste = http.expectOne(isRichieste);
     if (richieste === null) {
@@ -82,6 +84,9 @@ describe('AdminComponent (shell dashboard)', () => {
     http
       .expectOne(isRegistrazioni)
       .flush({ registrazioniFallite: registrazioni });
+    http
+      .expectOne(isOrdini)
+      .flush({ items: [], total: ordini, page: 1, limit: 1, totalPages: 1 });
     await fixture.whenStable();
     fixture.detectChanges();
   };
@@ -117,9 +122,20 @@ describe('AdminComponent (shell dashboard)', () => {
     await flushPending(0, 0);
 
     expect(el().querySelectorAll('.admin-shell__link').length).toBe(20);
-    for (const label of ['Contenuti', 'Vendite', 'Utenti', 'Finanze', 'Analisi']) {
-      expect(text()).toContain(label);
-    }
+    // ⚠️ L'ordine è quello d'USO: le voci di ogni giorno stanno in cima, o su
+    // uno schermo da 900px finiscono fuori vista.
+    expect(
+      Array.from(el().querySelectorAll('.admin-shell__group-label')).map((g) =>
+        g.textContent?.trim(),
+      ),
+    ).toEqual([
+      'Abbonati',
+      'Didattica',
+      'Soldi',
+      'Negozio e affiliazioni',
+      'Redazione',
+      'Altro',
+    ]);
     // Il chip sta SULLA voce placeholder, non altrove.
     // ⚠️ «Stakings» non è più un segnaposto: la sezione esiste. Il chip lasciato
     // su una voce che funziona è peggio di un chip mancante — dice all'owner di
@@ -147,6 +163,23 @@ describe('AdminComponent (shell dashboard)', () => {
   it('una registrazione non riuscita accende il numero sulla voce «Live»', async () => {
     await flushPending(0, 0, 0, 0, 0, 1);
     expect(badgeOf('Live')).toBe('1');
+  });
+
+  it('gli ordini da spedire stanno sulla voce «Negozio»', async () => {
+    await flushPending(0, 0, 0, 0, 0, 0, 2);
+    expect(badgeOf('Negozio')).toBe('2');
+  });
+
+  it('il puntino su «Sezioni» c’è solo se una coda aspetta', async () => {
+    const puntino = () => el().querySelector('.admin-shell__puntino');
+    await flushPending(0, 0);
+    expect(puntino()).toBeNull();
+  });
+
+  it('una coda qualsiasi accende il puntino, che si legge anche senza vederlo', async () => {
+    await flushPending(0, 1);
+    const p = el().querySelector('.admin-shell__toggle .admin-shell__puntino');
+    expect(p?.textContent).toContain('qualcosa aspetta una decisione');
   });
 
   it('NASCONDE il badge su errore o zero: mai un errore, mai uno "0"', async () => {

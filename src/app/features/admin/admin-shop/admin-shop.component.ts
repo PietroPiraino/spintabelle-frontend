@@ -3,8 +3,11 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
+  input,
   signal,
+  untracked,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import {
@@ -81,6 +84,11 @@ export class AdminShopComponent {
   private readonly api = inject(ShopService);
 
   protected readonly maxMb = MAX_MB;
+
+  /** `?vista=ordini`: la riga «Ordini da spedire» della Panoramica. */
+  readonly vistaIniziale = input<string | undefined>(undefined, {
+    alias: 'vista',
+  });
 
   /** Sotto-vista attiva: catalogo prodotti o lista ordini. */
   protected readonly view = signal<ShopView>('prodotti');
@@ -204,6 +212,14 @@ export class AdminShopComponent {
         this.loadOrders();
       });
     this.loadProducts();
+    effect(() => {
+      if (this.vistaIniziale() !== 'ordini') return;
+      untracked(() => {
+        // Quelli da spedire: è la riga da cui si arriva.
+        this.statusFilter.set('RICEVUTO');
+        this.setView('ordini');
+      });
+    });
   }
 
   // ── Switch vista ──

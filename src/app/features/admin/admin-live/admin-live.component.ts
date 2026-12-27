@@ -9,7 +9,6 @@ import {
 import { RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { forkJoin } from 'rxjs';
 import {
   LESSON_CATEGORIES,
   LESSON_CATEGORY_LABELS,
@@ -25,6 +24,7 @@ import { LiveService } from '../../../core/services/live.service';
 import { TagPickerComponent } from '../../../shared/ui/tag-picker/tag-picker.component';
 import { apiErrorMessage } from '../../../core/utils/http-error';
 import { IconComponent } from '../../../shared/ui/icon/icon.component';
+import { Conduttore, elencoConduttori } from '../conduttori';
 import { ModalComponent } from '../../../shared/ui/modal/modal.component';
 import {
   orologio,
@@ -64,9 +64,7 @@ export class AdminLiveComponent {
    * Chi può condurre una live: admin e coach, per il campo «Conduce».
    * `null` = non ancora caricato; si carica alla prima apertura del form.
    */
-  protected readonly conduttori = signal<
-    { id: string; etichetta: string }[] | null
-  >(null);
+  protected readonly conduttori = signal<Conduttore[] | null>(null);
   protected readonly conduttoriErrore = signal(false);
 
   /**
@@ -83,21 +81,8 @@ export class AdminLiveComponent {
   private caricaConduttori(): void {
     if (this.conduttori() !== null) return;
     this.conduttoriErrore.set(false);
-    // Due chiamate perché il filtro per ruolo ne accetta uno solo; sono una
-    // manciata di persone, e il limite largo evita di perderne una a pagina 2.
-    forkJoin([
-      this.usersApi.list({ role: 'ADMIN', limit: 100 }),
-      this.usersApi.list({ role: 'COACH', limit: 100 }),
-    ]).subscribe({
-      next: ([admin, coach]) =>
-        this.conduttori.set(
-          [...admin.items, ...coach.items]
-            .map((u) => ({
-              id: u.id,
-              etichetta: `${u.nickname || u.email} · ${u.role === 'ADMIN' ? 'admin' : 'coach'}`,
-            }))
-            .sort((a, b) => a.etichetta.localeCompare(b.etichetta, 'it')),
-        ),
+    elencoConduttori(this.usersApi).subscribe({
+      next: (c) => this.conduttori.set(c),
       error: () => this.conduttoriErrore.set(true),
     });
   }
@@ -111,13 +96,19 @@ export class AdminLiveComponent {
     return statoSessione(s, this.adesso());
   }
 
-  protected quando(s: LiveSession): string {
-    return quandoManca(s, this.adesso());
+  /** Solo quando aggiunge qualcosa: «fra 5 giorni» accanto alla data no. */
+  protected quandoBreve(s: LiveSession): string {
+    const q = quandoManca(s, this.adesso());
+    return q.endsWith('giorni') ? '' : q;
+  }
+
+  protected registrazioneInCorso(s: LiveSession): boolean {
+    return ['STARTING', 'ACTIVE', 'PROCESSING'].includes(s.recordingState ?? '');
   }
 
   /**
    * Il sotto-testo della cella d'identità: dove si tiene la sessione e quanto
-   * dura.
+   * dura, più l'argomento.
    *
    * ⚠️ Era composto NEL TEMPLATE con due `@if`, e da lì non si poteva bindare a
    * un `title`: servirebbe riscrivere la stessa composizione una seconda volta,
@@ -126,7 +117,10 @@ export class AdminLiveComponent {
    */
   protected sotto(s: LiveSession): string {
     const dove = s.mode === 'LIVEKIT' ? 'On-site' : s.platform || 'Esterna';
-    return s.durationMin ? `${dove} · ${s.durationMin} min` : dove;
+    const argomento = s.stakes === 'HIGH' ? 'High stakes' : 'Low stakes';
+    return [dove, s.durationMin ? `${s.durationMin} min` : '', argomento]
+      .filter(Boolean)
+      .join(' · ');
   }
 
   /**
@@ -203,14 +197,16 @@ export class AdminLiveComponent {
     // una scelta che la modale non offre)
     stakes: ['LOW' as LessonStakes, Validators.required],
     startsAt: ['', Validators.required],
-    durationMin: [60],
+    // 75 minuti e registrazione accesa: è come si fanno quasi tutte (27/12/2026).
+    // Dimenticare la registrazione vuol dire perdere la lezione.
+    durationMin: [75],
     platform: ['', [Validators.maxLength(80)]],
     // ⚠️ Default On-site (decisione owner, 16/09/2026: le live si fanno tutte
     // nella sala del sito, Zoom/Discord è l'eccezione). Il backend NON cambia
     // il suo default (mode assente ⇒ EXTERNAL, compatibilità coi client
     // vecchi): questo form manda sempre `mode`, quindi il default vive qui.
     mode: ['LIVEKIT' as LiveMode, Validators.required],
-    recordingEnabled: [false],
+    recordingEnabled: [true],
     // Chi conduce (id utente, '' = nessuno): può chiudere e riaprire la sala
     // oltre agli admin. ⚠️ Per una lezione condotta da un COACH va indicato, o
     // a fine lezione la sala la chiude solo un admin (12/10/2026).
@@ -259,17 +255,31 @@ export class AdminLiveComponent {
     return this.sessions()?.find((s) => s.id === id) ?? null;
   });
 
-  protected creaNuova(): void {
-    this.editingId.set(null);
-    // On-site di default (owner, 16/09/2026): le live si fanno tutte nel sito.
+  /** Una frase dentro la modale: «copia di…», «creata, scrivi la prossima». */
+  protected readonly notaForm = signal<string | null>(null);
+
+  /**
+   * I valori proposti di una sessione nuova.
+   *
+   * ⚠️ La coppia «mode + validatori di joinUrl» si ripristina INSIEME: dopo la
+   * modifica di una EXTERNAL, un reset che lasciasse `required` sul link
+   * riporterebbe il form in uno stato che la tendina non mostra.
+   */
+  private ripristinaForm(): void {
     this.form.reset({
       stakes: 'LOW',
-      durationMin: 60,
+      durationMin: 75,
       mode: 'LIVEKIT',
-      recordingEnabled: false,
+      recordingEnabled: true,
       hostUserId: '',
     });
     this.setJoinUrlValidators('LIVEKIT');
+  }
+
+  protected creaNuova(): void {
+    this.editingId.set(null);
+    this.ripristinaForm();
+    this.notaForm.set(null);
     this.error.set(null);
     this.feedback.set(null);
     this.baseline.set(JSON.stringify(this.form.getRawValue()));
@@ -321,8 +331,38 @@ export class AdminLiveComponent {
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
   }
 
+  /**
+   * La stessa sessione, una settimana dopo.
+   *
+   * Parte da ciò che c'è scritto nel form, quindi vale anche dopo un ritocco. Da
+   * una sessione vecchia si va avanti di settimana in settimana fino alla prima
+   * data futura: proporre una data già passata sarebbe un errore da correggere
+   * ogni volta.
+   */
+  protected duplica(): void {
+    const c = this.form.controls;
+    const d = new Date(c.startsAt.value);
+    if (!Number.isNaN(d.getTime())) {
+      do d.setDate(d.getDate() + 7);
+      while (d.getTime() <= Date.now());
+      c.startsAt.setValue(this.toLocalInput(d.toISOString()));
+    }
+    const titolo = c.title.value;
+    this.editingId.set(null);
+    this.confermaElimina.set(false);
+    this.confermaRiapri.set(false);
+    this.error.set(null);
+    this.notaForm.set(
+      `Copia di «${titolo}», una settimana dopo. Controlla data e titolo, poi crea.`,
+    );
+    // Baseline vuota: la copia non è ancora salvata, ed Escape deve chiederlo.
+    this.baseline.set('');
+    this.formAperto.set('');
+  }
+
   protected edit(session: LiveSession): void {
     this.editingId.set(session.id);
+    this.notaForm.set(null);
     this.feedback.set(null);
     this.error.set(null);
     this.form.patchValue({
@@ -330,7 +370,7 @@ export class AdminLiveComponent {
       description: session.description ?? '',
       stakes: session.stakes,
       startsAt: this.toLocalInput(session.startsAt),
-      durationMin: session.durationMin ?? 60,
+      durationMin: session.durationMin ?? 75,
       platform: session.platform ?? '',
       mode: session.mode,
       recordingEnabled: session.recordingEnabled ?? false,
@@ -351,22 +391,13 @@ export class AdminLiveComponent {
     this.confermaElimina.set(false);
     this.confermaRiapri.set(false);
     this.editingId.set(null);
-    // Stesso default di `creaNuova`: On-site (owner, 16/09/2026). La coppia
-    // «mode + validatori di joinUrl» si resetta INSIEME in ogni ripristino:
-    // dopo la modifica di una EXTERNAL, un reset che lasciasse `required` sul
-    // link riporterebbe il form in uno stato che la tendina non mostra.
-    this.form.reset({
-      stakes: 'LOW',
-      durationMin: 60,
-      mode: 'LIVEKIT',
-      recordingEnabled: false,
-      hostUserId: '',
-    });
-    this.setJoinUrlValidators('LIVEKIT');
+    this.notaForm.set(null);
+    this.ripristinaForm();
     this.error.set(null);
   }
 
-  protected submit(): void {
+  /** `altra`: dopo la creazione il form resta aperto per la prossima. */
+  protected submit(altra = false): void {
     if (this.form.invalid || this.saving()) {
       this.form.markAllAsTouched();
       return;
@@ -404,6 +435,19 @@ export class AdminLiveComponent {
     request$.subscribe({
       next: () => {
         this.saving.set(false);
+        if (altra && !id) {
+          // Restano orario, conduttore e argomento: di una serie cambiano
+          // titolo e data. ⚠️ Il titolo si svuota, ed è obbligatorio: una
+          // seconda pressione distratta non crea un doppione.
+          this.form.patchValue({ title: '', description: '' });
+          this.form.markAsUntouched();
+          this.baseline.set(JSON.stringify(this.form.getRawValue()));
+          this.notaForm.set(
+            `«${v.title}» creata. Scrivi la prossima: controlla la data.`,
+          );
+          this.load();
+          return;
+        }
         // ⚠️ Prima si chiude, poi si scrive: la banda di successo vive nella
         // PAGINA, e scriverla col dialog aperto la metterebbe dietro il
         // fondale (il `<dialog>` è in top layer).

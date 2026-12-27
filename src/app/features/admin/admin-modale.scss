@@ -212,3 +212,11 @@
     font-size: 1rem;
   }
 }
+
+// Il piede con tre comandi: 44px e larghezza giusta, o da telefono i pulsanti
+// della primitiva pubblica (52px) si mettono uno per riga e coprono il form.
+.admin-modale__piede .btn {
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+  font-size: 0.9rem;
+}
