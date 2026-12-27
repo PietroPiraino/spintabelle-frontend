@@ -17,6 +17,9 @@ import { HandsService, formatBui, formatImporto } from '../../../core/services/h
 import { SeoService } from '../../../core/services/seo.service';
 import { IconComponent } from '../../../shared/ui/icon/icon.component';
 import { ToastService } from '../../../shared/ui/toast/toast.service';
+import { tabellaDaMano } from '../../tables/collegamenti';
+import { formatBb } from '../../tables/preflop-display';
+import { HandLetturaComponent } from './hand-lettura.component';
 import { PlayingCardComponent } from './playing-card.component';
 import { ReplayContextService } from './replay-context.service';
 import {
@@ -117,7 +120,7 @@ interface BottoneStrada {
  */
 @Component({
   selector: 'app-hand-replay',
-  imports: [IconComponent, PlayingCardComponent, RouterLink],
+  imports: [HandLetturaComponent, IconComponent, PlayingCardComponent, RouterLink],
   templateUrl: './hand-replay.component.html',
   styleUrl: './hand-replay.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -136,6 +139,15 @@ export class HandReplayComponent {
   private readonly destroy = inject(DestroyRef);
 
   protected readonly mano = signal<HandView | null>(null);
+
+  /** La tabella più vicina alla prima decisione dell'eroe (serve l'account). */
+  protected readonly tabella = computed(() => {
+    const m = this.mano();
+    const t = m && this.auth.isAuthenticated() ? tabellaDaMano(m) : null;
+    return m && t
+      ? { parametri: t.parametri, stack: formatBb(t.stack) }
+      : null;
+  });
   protected readonly errore = signal<string | null>(null);
   protected readonly passo = signal(0);
   protected readonly mostraTutto = signal(false);

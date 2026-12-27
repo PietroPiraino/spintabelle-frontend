@@ -5,7 +5,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import {
   DrillAttempt,
   DrillSessionView,
@@ -15,6 +15,7 @@ import {
   DrillAnswerLog,
   DrillService,
 } from '../../../core/services/drill.service';
+import { parametriTabella } from '../../tables/collegamenti';
 import {
   depthDisplay,
   formatBb,
@@ -23,8 +24,11 @@ import {
 import {
   SPOT_TYPE_LABELS,
   configSummary,
+  debolezzaLabel,
+  debolezzaParametri,
   drillActionLabel,
   formatLabel,
+  historyStepLabel,
 } from '../drill-display';
 import { DrillTrendChartComponent } from '../drill-trend-chart/drill-trend-chart.component';
 import { HandCardComponent } from '../hand-card/hand-card.component';
@@ -35,7 +39,7 @@ const DOMANDE_NUOVE_DAL = '2026-12-27T00:00:00.000Z';
 
 @Component({
   selector: 'app-drill-results',
-  imports: [HandCardComponent, DrillTrendChartComponent],
+  imports: [HandCardComponent, DrillTrendChartComponent, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './drill-results.component.html',
   styleUrl: './drill-results.component.scss',
@@ -64,9 +68,11 @@ export class DrillResultsComponent {
 
   protected readonly summary = computed(() => {
     const a = this.drill.answers();
-    const answered = a.length;
-    const correct = a.filter((x) => x.result.correct).length;
-    const totalEvLoss = a.reduce((s, x) => s + x.result.evLoss, 0);
+    // una sessione ripresa conta anche le mani di prima
+    const prima = this.drill.giaDate();
+    const answered = prima.risposte + a.length;
+    const correct = prima.corrette + a.filter((x) => x.result.correct).length;
+    const totalEvLoss = a.reduce((s, x) => s + x.result.evLoss, prima.persa);
     return {
       answered,
       correct,
@@ -112,7 +118,11 @@ export class DrillResultsComponent {
     this.sessions().some((s) => (s.createdAt ?? '') < DOMANDE_NUOVE_DAL),
   );
 
-  protected readonly spotLabels = SPOT_TYPE_LABELS;
+  protected readonly spotLabels: Record<string, string> = SPOT_TYPE_LABELS;
+  protected readonly azione = historyStepLabel;
+  protected readonly debolezza = debolezzaLabel;
+  protected readonly allena = debolezzaParametri;
+  protected readonly tabella = parametriTabella;
 
   constructor() {
     this.drill.getStats().subscribe({

@@ -37,36 +37,12 @@
           <!-- ── la scena: tavolo + elenco di provenienza ───────────── -->
           <div class="rp__scena" [class.rp__scena--con-lista]="haContesto()">
             <div class="rp__palco">
-              <!--
-                ⚠️ **L'invito a ruotare, e NON un tavolo schiacciato.** In
-                verticale su un telefono il feltro resta largo 358px: le targhe
-                si sovrappongono al board e i nickname diventano tre lettere e
-                un'ellissi. Meglio dire che serve più larghezza che disegnare
-                una cosa illeggibile e lasciar credere che sia quello il tavolo.
-                ⚠️ **Solo il TAVOLO viene sostituito**: comandi, linea del tempo,
-                condivisione e soprattutto **segnalazione** restano in pagina.
-              -->
-              <div class="rp__ruota">
-                <span class="rp__ruota-icona" aria-hidden="true">
-                  <span class="rp__ruota-tel"></span>
-                </span>
-                <p class="rp__ruota-t">Gira il telefono per rivedere la mano</p>
-                <!--
-                  ⚠️ **Questo testo È STATO RISCRITTO perché era diventato
-                  falso.** Prometteva «La mano resta tutta qui sotto: azioni,
-                  piatto e linea del tempo si leggono anche così» — vero finché
-                  in verticale restavano i comandi, la riga della decisione e la
-                  linea del tempo. Ora non ci sono più: erano comandi che
-                  pilotavano un tavolo invisibile. Chi cambia quella media query
-                  deve rileggere questa frase, o la pagina torna a promettere
-                  qualcosa che non offre.
-                -->
-                <p class="rp__ruota-p">
-                  Il feltro ha bisogno di una schermata più larga. Gira il
-                  telefono e la rivedi azione per azione, con il piatto e la
-                  linea del tempo.
-                </p>
-              </div>
+              <!-- Col telefono dritto il tavolo non ci sta: si legge la mano. -->
+              <p class="rp__ruota">
+                <span class="rp__ruota-tel" aria-hidden="true"></span>
+                Gira il telefono per vedere il tavolo
+              </p>
+              <app-hand-lettura [mano]="m" />
 
               <div class="rp__tavolo" [attr.data-n]="m.players.length">
                 <div class="rp__feltro"></div>
@@ -638,6 +614,16 @@
             }
           </div>
 
+          <!-- ── cosa dice la tabella ─────────────────────────────── -->
+          @if (tabella(); as t) {
+            <p class="rp__tabella">
+              <a class="btn btn--ghost" routerLink="/tabelle" [queryParams]="t.parametri"
+                >Cosa dice la tabella</a
+              >
+              <span>La più vicina ai {{ t.stack }} bb in gioco, alla tua prima decisione.</span>
+            </p>
+          }
+
           <!-- ── voti ──────────────────────────────────────────────── -->
           @if (auth.isAuthenticated()) {
             <div class="rp__voti">
@@ -758,6 +744,13 @@
               }
             </div>
           </footer>
+
+          @if (auth.ready() && !auth.isAuthenticated()) {
+            <p class="rp__invito">
+              <a routerLink="/registrazione">Studia le tue mani</a>: l'account è
+              gratis.
+            </p>
+          }
         </div>
       }
     } @else {

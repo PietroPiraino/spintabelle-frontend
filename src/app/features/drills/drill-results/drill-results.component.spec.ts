@@ -52,6 +52,20 @@ describe('DrillResultsComponent', () => {
       sessionsCompleted: 2,
       buckets: [],
       worstBuckets: [],
+      debolezze: [
+        {
+          gioco: 'spin',
+          formats: ['spin', 'spin_ante'],
+          posizione: 'BB',
+          spotType: 'VS_OPEN',
+          da: 11,
+          a: 15,
+          risposte: 30,
+          corrette: 12,
+          avgEvLoss: 0.3,
+        },
+      ],
+      minimoDebolezza: 20,
     });
     http
       .expectOne((r) => r.url === `${API}/drills/sessions`)
@@ -104,6 +118,26 @@ describe('DrillResultsComponent', () => {
     Array.from(el().querySelectorAll('button')).find((b) =>
       b.textContent?.includes('Carica altre'),
     );
+
+  it('dall’errore si apre la tabella giusta, con la mano già scelta', async () => {
+    await apri();
+    const link = Array.from(el().querySelectorAll<HTMLAnchorElement>('a')).filter(
+      (a) => a.textContent?.trim() === 'Apri la tabella',
+    );
+    expect(link.length).toBe(2);
+    expect(link[1].getAttribute('href')).toBe('/tabelle?formato=spin&stack=10&mano=A5s');
+    expect(el().textContent).toContain('· meglio');
+  });
+
+  it('«Dove perdi di più» porta all’allenamento già impostato', async () => {
+    await apri();
+    const a = Array.from(el().querySelectorAll<HTMLAnchorElement>('a')).find(
+      (x) => x.textContent?.trim() === 'Allenala',
+    )!;
+    expect(decodeURIComponent(a.getAttribute('href')!)).toBe(
+      '/allenamento?formato=spin,spin_ante&da=11&a=15&posizione=BB&situazione=VS_OPEN',
+    );
+  });
 
   it('⚠️ «Solo errori» lo filtra il server, e «Carica altre» resta', async () => {
     await apri();

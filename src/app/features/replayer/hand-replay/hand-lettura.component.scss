@@ -1,0 +1,103 @@
+:host {
+  display: none;
+}
+
+@media (orientation: portrait) and (max-width: 620px) {
+  :host {
+    display: grid;
+    gap: 1rem;
+  }
+}
+
+.hl__giocatori,
+.hl__azioni {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hl__giocatore {
+  display: grid;
+  grid-template-columns: 3rem minmax(0, 1fr) auto 3.6rem;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 44px;
+  border-bottom: 1px solid var(--line);
+}
+
+.hl__pos,
+.hl__piatto {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.hl__nome {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hl__stack {
+  font-variant-numeric: tabular-nums;
+}
+
+.hl__carte {
+  display: flex;
+  gap: 3px;
+  margin: 0;
+
+  app-playing-card {
+    --pc-h: 2.2rem;
+  }
+}
+
+.hl__board app-playing-card {
+  --pc-h: 3rem;
+}
+
+.hl__strada {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.hl__titolo {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.hl__azioni {
+  display: grid;
+  gap: 0.35rem;
+
+  li {
+    padding: 0.45rem 0.75rem;
+    border-left: 3px solid var(--line-strong);
+    background: var(--surface-1);
+  }
+
+  .is-eroe {
+    border-left-color: var(--copper-500);
+  }
+}
+
+.hl__giocatore.is-eroe .hl__nome {
+  font-weight: 700;
+}
+
+.hl__nota,
+.hl__esito {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.hl__esito {
+  display: grid;
+  gap: 0.3rem;
+  color: var(--text);
+  font-size: 1.05rem;
+}

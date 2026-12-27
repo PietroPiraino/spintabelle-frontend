@@ -257,3 +257,26 @@
     var(--shadow-pop),
     var(--glow-copper);
 }
+
+.dr__prompt:focus {
+  outline: none;
+}
+
+// Il numero del tasto: solo dove c'è una tastiera.
+.dr__tasto {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .dr__tasto {
+    display: inline-block;
+    margin-left: 0.5rem;
+    padding: 0 0.35rem;
+    border: 1px solid var(--line-strong);
+    border-radius: 4px;
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 500;
+  }
+}

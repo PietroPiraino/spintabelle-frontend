@@ -15,6 +15,8 @@ import {
   formatEv,
   formatFreq,
 } from '../../../tables/preflop-display';
+import { RouterLink } from '@angular/router';
+import type { ParametriTabella } from '../../../tables/collegamenti';
 import { RangeGridComponent } from '../../../tables/range-grid/range-grid.component';
 import { drillActionLabel, drillColorMap } from '../../drill-display';
 
@@ -36,7 +38,7 @@ interface MixRow {
  */
 @Component({
   selector: 'app-drill-feedback',
-  imports: [RangeGridComponent],
+  imports: [RangeGridComponent, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './drill-feedback.component.html',
   styleUrl: './drill-feedback.component.scss',
@@ -47,6 +49,7 @@ export class DrillFeedbackComponent {
   readonly actions = input.required<DrillQuestionAction[]>();
   readonly hand = input.required<string>();
   readonly node = input<PreflopNode | null>(null);
+  readonly tabella = input<ParametriTabella | null>(null);
 
   protected readonly chosenLabel = computed(() =>
     this.labelOf(this.result().chosenCode),

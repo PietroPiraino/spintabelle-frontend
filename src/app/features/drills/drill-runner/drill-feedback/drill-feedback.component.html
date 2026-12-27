@@ -66,6 +66,13 @@
     </tbody>
   </table>
 
+  @if (tabella(); as t) {
+    <p class="fb__tabella">
+      <a routerLink="/tabelle" [queryParams]="t">Apri la tabella</a> e segui la mano
+      azione per azione. Tornando indietro ritrovi la sessione.
+    </p>
+  }
+
   @if (node(); as n) {
     <div class="fb__grid">
       <p class="fb__grid-cap">Soluzione GTO completa — la tua mano è in evidenza</p>

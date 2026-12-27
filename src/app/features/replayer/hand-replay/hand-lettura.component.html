@@ -1,0 +1,53 @@
+<ul class="hl__giocatori">
+  @for (g of giocatori(); track g.seat) {
+    <li class="hl__giocatore" [class.is-eroe]="g.isHero">
+      <span class="hl__pos">{{ g.posizione }}</span>
+      <span class="hl__nome">{{ g.nome }}</span>
+      <span class="hl__stack">{{ g.stack }}</span>
+      <span class="hl__carte">
+        @for (c of g.carte ?? []; track $index) {
+          <app-playing-card [carta]="c" />
+        }
+      </span>
+    </li>
+  }
+</ul>
+
+@for (s of strade(); track s.nome) {
+  <section class="hl__strada">
+    <h2 class="hl__titolo">
+      {{ s.nome }}
+      @if (s.piatto) {
+        <span class="hl__piatto">piatto {{ s.piatto }}</span>
+      }
+    </h2>
+    @if (s.carte.length) {
+      <p class="hl__carte hl__board">
+        @for (c of s.carte; track $index) {
+          <app-playing-card [carta]="c" />
+        }
+      </p>
+    }
+    @if (s.azioni.length) {
+      <ol class="hl__azioni">
+        @for (a of s.azioni; track $index) {
+          <li [class.is-eroe]="a.eroe">
+            <b>{{ a.chi }}</b> {{ a.cosa }}
+          </li>
+        }
+      </ol>
+    } @else if (s.spiega) {
+      <p class="hl__nota">Nessuna azione: sono già all-in.</p>
+    }
+  </section>
+}
+
+@if (esito().length) {
+  <p class="hl__esito">
+    @for (r of esito(); track $index) {
+      <span
+        ><b>{{ r.chi }}</b> {{ r.eroe ? 'vinci' : 'vince' }} {{ r.vinto }}</span
+      >
+    }
+  </p>
+}

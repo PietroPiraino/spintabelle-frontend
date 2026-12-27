@@ -1,4 +1,5 @@
 <section class="container dr">
+  <p class="visually-hidden" role="status">{{ esito() }}</p>
   @if (drill.errorMsg() && drill.phase() === 'idle') {
     <div class="dr__error empty-state">
       <div class="empty-state__suit" aria-hidden="true"></div>
@@ -42,16 +43,18 @@
     </div>
 
     @if (drill.phase() === 'answering') {
-      <p class="dr__prompt">Cosa fai dalla posizione {{ q.activePosition }}?</p>
+      <p #domanda class="dr__prompt" tabindex="-1">Cosa fai dalla posizione {{ q.activePosition }}?</p>
       <div class="dr__actions">
         @for (a of q.actions; track a.code) {
           <button
             class="dr__action"
             [style.--c]="'var(' + colorMap()[a.code] + ')'"
             [disabled]="drill.submitting()"
+            [attr.aria-keyshortcuts]="$index + 1"
             (click)="onAnswer(a.code)"
           >
             {{ actionLabel(a) }}
+            <span class="dr__tasto" aria-hidden="true">{{ $index + 1 }}</span>
           </button>
         }
       </div>
@@ -64,9 +67,10 @@
         [actions]="q.actions"
         [hand]="q.hand"
         [node]="feedbackNode()"
+        [tabella]="tabella()"
       />
       <div class="dr__next">
-        <button class="btn btn--primary" (click)="onNext()">
+        <button #avanti class="btn btn--primary" (click)="onNext()">
           {{ res.finished ? 'Vedi i risultati' : 'Prossima mano' }}
         </button>
       </div>

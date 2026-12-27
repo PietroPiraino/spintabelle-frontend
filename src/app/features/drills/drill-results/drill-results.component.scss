@@ -350,3 +350,23 @@
   justify-content: center;
   margin-top: 1rem;
 }
+
+.dres__bucket .dres__bucket-meta {
+  display: block;
+  margin-top: 0.2rem;
+  font-weight: 400;
+}
+
+.dres__bucket .btn--sm {
+  min-height: 44px;
+}
+
+.dres__tabella {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--copper-testo);
+  font-size: 0.88rem;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

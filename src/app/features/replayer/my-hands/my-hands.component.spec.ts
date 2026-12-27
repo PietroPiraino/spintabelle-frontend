@@ -116,6 +116,7 @@ function risposta(items: HandMineView[]) {
 describe('MyHandsComponent — la tabella', () => {
   let fixture: ComponentFixture<MyHandsComponent>;
   let chiamate: number;
+  let filtri: unknown;
 
   async function monta(
     items: HandMineView[],
@@ -134,7 +135,8 @@ describe('MyHandsComponent — la tabella', () => {
         {
           provide: HandsService,
           useValue: {
-            mie: () => {
+            mie: (_p: number, _l: number, f: unknown) => {
+              filtri = f;
               chiamate += 1;
               return of(risposta(items));
             },
@@ -315,5 +317,23 @@ describe('MyHandsComponent — la tabella', () => {
     await monta([mano('a')], null);
     expect(chiamate).toBe(0);
     expect(el().querySelector('.mh__tab')).toBeNull();
+  });
+
+  it('⚠️ i filtri sono sulla TUA posizione e sul TUO stack, e si azzerano', async () => {
+    await monta([mano('a')]);
+    const scegli = async (id: string, v: string) => {
+      const sel = el().querySelector<HTMLSelectElement>(id)!;
+      sel.value = v;
+      sel.dispatchEvent(new Event('change'));
+      await fixture.whenStable();
+    };
+    await scegli('#mh-posizione', 'BB');
+    await scegli('#mh-stack', '11-15');
+    expect(filtri).toEqual(jasmine.objectContaining({ posizione: 'BB', stack: '11-15' }));
+    Array.from(el().querySelectorAll('button'))
+      .find((b) => b.textContent?.trim() === 'Azzera i filtri')!
+      .click();
+    await fixture.whenStable();
+    expect(filtri).toEqual(jasmine.objectContaining({ posizione: undefined, stack: undefined }));
   });
 });

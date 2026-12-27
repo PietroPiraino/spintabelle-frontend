@@ -2,15 +2,19 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
   input,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { firstValueFrom, forkJoin } from 'rxjs';
 import {
   PreflopAction,
   PreflopFormat,
@@ -23,6 +27,7 @@ import { PreflopService } from '../../core/services/preflop.service';
 import { SeoService } from '../../core/services/seo.service';
 import {
   BASE_LABELS,
+  MATRIX_HANDS,
   PreflopBase,
   ShortSeat,
   actionColorMap,
@@ -38,6 +43,7 @@ import {
   parseFormat,
 } from './preflop-display';
 import { HeroCardsComponent } from '../../shared/ui/hero-cards/hero-cards.component';
+import { azioneVicina, situazioneDi } from './collegamenti';
 import { RangeGridComponent } from './range-grid/range-grid.component';
 import { SITUAZIONI } from './situazioni/situazioni.catalogo';
 
@@ -152,6 +158,44 @@ export class TablesComponent {
   readonly azioni = input<string>();
   /** combinazione di stack BTN-SB-BB, solo per i formati asimmetrici */
   readonly combo = input<string>();
+  /** la mano da mettere in evidenza, da un errore o da una mano giocata */
+  readonly mano = input<string>();
+
+  private readonly injector = inject(Injector);
+  private readonly passi = viewChild<ElementRef<HTMLElement>>('passi');
+  /** Sul telefono le varianti stanno dietro un comando: la griglia sale. */
+  protected readonly variantiAperte = signal(false);
+  protected readonly variantiAttive = computed(() => {
+    const p = this.parts();
+    return [
+      p.ante ? 'ante' : '',
+      p.raiseSize ? `raise ${p.raiseSize}` : '',
+      p.asymmetric ? 'asimmetrico' : '',
+    ].filter(Boolean);
+  });
+
+  /** Cosa è cambiato quando la sequenza non esiste identica a questo stack. */
+  private readonly ripiego = signal<{ per: string; testo: string } | null>(null);
+  protected readonly avviso = computed(() => {
+    const n = this.node();
+    const r = this.ripiego();
+    return n && r?.per === chiave(n.format, n.depth_label, n.preflop_actions)
+      ? r.testo
+      : null;
+  });
+
+  /** «Allenati qui»: la stessa situazione, pronta in /allenamento. */
+  protected readonly allenamento = computed(() => {
+    const n = this.node();
+    return n
+      ? {
+          formato: n.format,
+          stack: n.depth_label,
+          posizione: n.active_position,
+          situazione: situazioneDi(n.preflop_actions),
+        }
+      : null;
+  });
 
   protected readonly meta = signal<PreflopMeta | null>(null);
   protected readonly metaError = signal(false);
@@ -464,6 +508,23 @@ export class TablesComponent {
       }
       untracked(() => this.load(format, depth, path, combo));
     });
+
+    effect(() => {
+      const mano = this.mano();
+      if (mano && MATRIX_HANDS.includes(mano)) this.selectedHand.set(mano);
+    });
+
+    // Dalla terza decisione chi deve agire usciva a destra dello schermo.
+    effect(() => {
+      this.timeline();
+      afterNextRender(
+        () => {
+          const el = this.passi()?.nativeElement;
+          if (el) el.scrollLeft = el.scrollWidth;
+        },
+        { injector: this.injector },
+      );
+    });
   }
 
   /**
@@ -513,15 +574,59 @@ export class TablesComponent {
         if (seq !== this.loadSeq) return;
         const status = (err as { status?: number })?.status;
         if (status === 404 && path) {
-          // percorso inesistente a questa profondità (le size cambiano):
-          // si riparte dalla radice della stessa tabella
-          this.navigate(format, depth, '', combo, true);
+          void this.percorsoVicino(format, depth, path, combo, seq);
           return;
         }
         this.loading.set(false);
         this.error.set(true);
       },
     });
+  }
+
+  /**
+   * La sequenza non esiste identica a questa profondità, perché le taglie
+   * cambiano con lo stack: si rifà con quelle più vicine, fin dove si può, e si
+   * dice. Prima si tornava all'inizio della mano senza una parola.
+   */
+  private async percorsoVicino(
+    format: PreflopFormat,
+    depth: string,
+    path: string,
+    combo: string | undefined,
+    seq: number,
+  ): Promise<void> {
+    const codici = path.split('-');
+    let fatto = '';
+    let trovati = 0;
+    try {
+      let nodo = await firstValueFrom(
+        this.preflop.getNode(format, depth, '', combo),
+      );
+      for (const codice of codici) {
+        const azione = azioneVicina(codice, nodo.actions);
+        if (!azione || azione.is_terminal) break;
+        const prossimo = fatto ? `${fatto}-${azione.code}` : azione.code;
+        nodo = await firstValueFrom(
+          this.preflop.getNode(format, depth, prossimo, combo),
+        );
+        fatto = prossimo;
+        trovati++;
+      }
+    } catch {
+      // si resta all'ultimo punto raggiunto
+    }
+    if (seq !== this.loadSeq) return;
+    const bb = `A ${depthDisplay(depth, format)} bb`;
+    this.ripiego.set({
+      per: chiave(format, depth, fatto),
+      testo:
+        trovati === codici.length
+          ? `${bb} le puntate cambiano: questa è la stessa sequenza, con le taglie più vicine.`
+          : trovati
+            ? `${bb} questa sequenza si ferma prima: sei all'ultimo punto che esiste.`
+            : `${bb} questa sequenza non c'è: sei all'inizio della mano.`,
+    });
+    this.navigate(format, depth, fatto, combo, true);
   }
 
   private navigate(
@@ -817,6 +922,10 @@ export class TablesComponent {
     const depth = this.resolvedDepth();
     return depth ? this.depths().indexOf(depth) : -1;
   }
+}
+
+function chiave(format: string, depth: string, path: string): string {
+  return `${format}|${depth}|${path}`;
 }
 
 /** ['', 'R2', 'R2-RAI'] per "R2-RAI": tutti i nodi dalla radice inclusa. */

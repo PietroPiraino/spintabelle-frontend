@@ -1,11 +1,16 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  HostListener,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
 import {
@@ -14,6 +19,7 @@ import {
 } from '../../../core/models/api.models';
 import { DrillService } from '../../../core/services/drill.service';
 import { PreflopService } from '../../../core/services/preflop.service';
+import { parametriTabella } from '../../tables/collegamenti';
 import { depthDisplay } from '../../tables/preflop-display';
 import {
   SPOT_TYPE_LABELS,
@@ -76,7 +82,38 @@ export class DrillRunnerComponent {
     return a ? drillActionLabel(a) : r.chosenCode;
   });
 
+  protected readonly tabella = computed(() => {
+    const q = this.drill.question();
+    return q ? parametriTabella(q) : null;
+  });
+
+  /** L'esito, per chi ascolta la pagina invece di guardarla. */
+  protected readonly esito = computed(() => {
+    const r = this.drill.phase() === 'feedback' ? this.drill.lastResult() : null;
+    if (!r) return '';
+    if (r.correct) return 'Corretto.';
+    const a = this.drill.question()?.actions.find((x) => x.code === r.bestCode);
+    return `Sbagliato: la giocata migliore è ${a ? drillActionLabel(a) : r.bestCode}.`;
+  });
+
+  private readonly injector = inject(Injector);
+  private readonly domanda = viewChild<ElementRef<HTMLElement>>('domanda');
+  private readonly avanti = viewChild<ElementRef<HTMLElement>>('avanti');
+
   constructor() {
+    // Il fuoco segue la mano: dopo la risposta «Prossima mano» veniva dopo le
+    // 169 caselle della griglia. ⚠️ `preventScroll`: la pagina resta ferma.
+    effect(() => {
+      const fase = this.drill.phase();
+      if (fase !== 'answering' && fase !== 'feedback') return;
+      afterNextRender(
+        () =>
+          (fase === 'feedback' ? this.avanti() : this.domanda())
+            ?.nativeElement.focus({ preventScroll: true }),
+        { injector: this.injector },
+      );
+    });
+
     // niente da giocare (ingresso diretto, o ritorno dopo «Termina») → configurazione
     effect(() => {
       const phase = this.drill.phase();
@@ -112,6 +149,30 @@ export class DrillRunnerComponent {
           });
       });
     });
+  }
+
+  /** 1-9 per rispondere, Invio o spazio per andare avanti. */
+  @HostListener('document:keydown', ['$event'])
+  protected onTasto(e: KeyboardEvent): void {
+    if (e.defaultPrevented || e.repeat || e.ctrlKey || e.metaKey || e.altKey)
+      return;
+    const su = e.target instanceof Element ? e.target : null;
+    if (su?.closest('input, textarea, select, dialog')) return;
+    const fase = this.drill.phase();
+    if (fase === 'answering' && /^[1-9]$/.test(e.key)) {
+      const azione = this.drill.question()?.actions[Number(e.key) - 1];
+      if (azione) this.onAnswer(azione.code);
+      return;
+    }
+    // Su un pulsante o un collegamento Invio fa già il suo mestiere.
+    if (
+      fase === 'feedback' &&
+      (e.key === 'Enter' || e.key === ' ') &&
+      !su?.closest('a, button')
+    ) {
+      e.preventDefault();
+      this.onNext();
+    }
   }
 
   protected actionLabel(a: DrillQuestionAction): string {

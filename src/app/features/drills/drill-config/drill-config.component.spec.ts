@@ -3,11 +3,12 @@ import {
   HttpTestingController,
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
-import { provideZonelessChangeDetection } from '@angular/core';
+import { ApplicationRef, provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { environment } from '../../../../environments/environment';
 import { AuthService } from '../../../core/services/auth.service';
+import { DrillService } from '../../../core/services/drill.service';
 import { DrillConfigComponent } from './drill-config.component';
 
 const API = environment.API_URL;
@@ -53,10 +54,13 @@ describe('DrillConfigComponent — dal link di una situazione', () => {
         { format: 'husng', depth: '10', position: 'BB', spotType: 'VS_ALLIN' },
       ],
     });
+    http
+      .expectOne(`${API}/drills/stato`)
+      .flush({ aperta: null, errori: 0 });
     http.expectOne(`${API}/drills/presets`).flush([]);
     http
       .expectOne(`${API}/drills/stats`)
-      .flush({ totalAnswered: 0, buckets: [], worstBuckets: [] });
+      .flush({ buckets: [], worstBuckets: [], debolezze: [], minimoDebolezza: 20 });
     await fixture.whenStable();
     fixture.detectChanges();
     (fixture.nativeElement as HTMLElement)
@@ -118,7 +122,7 @@ describe('DrillConfigComponent — costruttore e percorsi', () => {
     ],
   };
 
-  /** Storico finto: due bucket sani, uno CORROTTO dal ripiego sulla chiave. */
+  /** Storico finto: si perde di più dall'SB, contro una 3-bet, sopra i 10 bb. */
   const STATS = {
     totalAnswered: 120,
     totalCorrect: 80,
@@ -127,21 +131,21 @@ describe('DrillConfigComponent — costruttore e percorsi', () => {
     totalEvLoss: 12,
     sessionsCompleted: 6,
     buckets: [],
-    worstBuckets: [
-      { key: 'spin|10', format: 'spin', depthLabel: '10', answered: 9, correct: 4, avgEvLoss: 0.4 },
-      { key: 'spin|25', format: 'spin', depthLabel: '25', answered: 7, correct: 3, avgEvLoss: 0.3 },
-      // ⚠️ La forma che il ripiego su `key.split('|')` produce sulle righe
-      // scritte prima che `format`/`depthLabel` esistessero: la virgola al
-      // posto del punto. I DTO la rifiutano — e deve sparire QUI.
+    worstBuckets: [],
+    debolezze: [
       {
-        key: 'spin_ante_2,5x_nolimp|10,17',
-        format: 'spin_ante_2,5x_nolimp',
-        depthLabel: '10,17',
-        answered: 5,
-        correct: 1,
-        avgEvLoss: 0.9,
+        gioco: 'spin',
+        formats: ['spin', 'spin_ante'],
+        posizione: 'SB',
+        spotType: 'VS_3BET',
+        da: 16,
+        a: 25,
+        risposte: 24,
+        corrette: 9,
+        avgEvLoss: 0.4,
       },
     ],
+    minimoDebolezza: 20,
   };
 
   beforeEach(async () => {
@@ -173,13 +177,16 @@ describe('DrillConfigComponent — costruttore e percorsi', () => {
     http.expectOne(`${API}/preflop/meta`).flush(META);
     http.expectOne(`${API}/drills/options`).flush(COMBOS);
     // ⚠️ Terza chiamata dell'effect: lo storico, che alimenta il solo percorso
-    // «Le tue situazioni peggiori». Va consumata o `afterEach(http.verify())`
+    // «Dove perdi di più». Va consumata o `afterEach(http.verify())`
     // fa fallire OGNI spec del file, con un messaggio che nomina l'URL e non
     // la spec.
     // ⚠️ QUARTA chiamata dell'effect: i preset. Ogni volta che il componente ne
     // aggiunge una, questa lista va allungata — o `afterEach(http.verify())`
     // fa fallire OGNI spec del blocco con un messaggio che nomina l'URL e non
     // la spec, mandando a cercare il difetto nel posto sbagliato.
+    http
+      .expectOne(`${API}/drills/stato`)
+      .flush({ aperta: null, errori: 0 });
     http.expectOne(`${API}/drills/presets`).flush([]);
     http.expectOne(`${API}/drills/stats`).flush(STATS);
     await fixture.whenStable();
@@ -295,7 +302,7 @@ describe('DrillConfigComponent — costruttore e percorsi', () => {
     // `[]` per il backend significa «qualunque»: è anche l'unica forma che non
     // può sfondare `@ArrayMaxSize` quando i formati accesi sono tanti.
     // ⚠️ Si cerca la riga PER NOME e non «l'ultima»: l'elenco è editoriale e
-    // cresce (l'ultima è diventata «Le tue situazioni peggiori» il giorno in
+    // cresce (l'ultima è diventata «Dove perdi di più» il giorno in
     // cui è arrivata), e un test ancorato alla posizione fallisce per un motivo
     // che non c'entra con ciò che prova.
     const riga = Array.from(el().querySelectorAll('.dc__riga')).find((r) =>
@@ -311,25 +318,22 @@ describe('DrillConfigComponent — costruttore e percorsi', () => {
 
   const rigaPeggiori = () =>
     Array.from(el().querySelectorAll('.dc__riga')).find((r) =>
-      r.textContent?.includes('Le tue situazioni peggiori'),
+      r.textContent?.includes('Dove perdi di più'),
     )!;
 
-  it('⚠️ scarta i bucket CORROTTI dal ripiego sulla chiave di byBucket', async () => {
-    // `bucketKey` sostituisce ogni `.` con `,`: dal ripiego escono `"10,17"` e
-    // `"spin_ante_2,5x_nolimp"`, che i DTO rifiutano ENTRAMBI. Filtrarli qui è
-    // ciò che evita un 400 sull'intera chiamata, per un array che l'utente non
-    // ha mai visto, sulla schermata del runner.
-    const testo = rigaPeggiori().textContent!;
-    expect(testo).toContain('Spin & Go');
-    expect(testo).not.toContain('2,5x');
-    expect(testo).not.toContain('10,17');
-
+  it('⚠️ «Dove perdi di più» allena posizione, situazione e fascia di stack', async () => {
+    expect(rigaPeggiori().textContent).toContain(
+      'Spin & Go · SB · Risposta al 3-bet · 16-25 bb',
+    );
     rigaPeggiori().querySelector<HTMLButtonElement>('.dc__riga-azione')!.click();
     await fixture.whenStable();
     const req = http.expectOne(`${API}/drills/sessions`);
-    const body = req.request.body as { formats: string[]; depths: string[] };
-    expect(body.formats).toEqual(['spin']);
-    expect(body.depths.sort()).toEqual(['10', '25']);
+    const body = req.request.body as Record<string, string[]>;
+    expect(body['formats'].sort()).toEqual(['spin', 'spin_ante']);
+    // 25.17 è «25 bb» con l'ante: sta nella fascia
+    expect(body['depths'].sort()).toEqual(['25', '25.17']);
+    expect(body['positions']).toEqual(['SB']);
+    expect(body['spotTypes']).toEqual(['VS_3BET']);
     req.flush({ id: 'sp', questionsPerSession: 20 });
     http.expectOne(`${API}/drills/sessions/sp/next`).flush({ finished: true });
   });
@@ -348,7 +352,7 @@ describe('DrillConfigComponent — costruttore e percorsi', () => {
     const prof = Array.from(el().querySelectorAll('app-multi-select')).find(
       (m) => m.textContent?.includes('Profondità'),
     )!;
-    expect(prof.textContent).toContain('da 10 a 25 bb');
+    expect(prof.textContent).toContain('25 bb');
   });
 });
 
@@ -378,6 +382,9 @@ describe('DrillConfigComponent — «situazioni peggiori» senza materiale', () 
     fixture.detectChanges();
     http.expectOne(`${API}/preflop/meta`).flush(META);
     http.expectOne(`${API}/drills/options`).flush({ combos: [] });
+    http
+      .expectOne(`${API}/drills/stato`)
+      .flush({ aperta: null, errori: 0 });
     http.expectOne(`${API}/drills/presets`).flush([]);
     http.expectOne(`${API}/drills/stats`).flush(stats);
     await fixture.whenStable();
@@ -394,6 +401,8 @@ describe('DrillConfigComponent — «situazioni peggiori» senza materiale', () 
     sessionsCompleted: 0,
     buckets: [],
     worstBuckets: [],
+    debolezze: [],
+    minimoDebolezza: 20,
   };
 
   it('⚠️ chi non si è ancora allenato vede la voce SPENTA col motivo, non un buco', async () => {
@@ -401,25 +410,14 @@ describe('DrillConfigComponent — «situazioni peggiori» senza materiale', () 
     // cercare un guasto; il motivo dice che cosa fare per accenderla.
     const { http, el } = await monta(vuoto);
     const riga = Array.from(el.querySelectorAll('.dc__riga')).find((r) =>
-      r.textContent?.includes('Le tue situazioni peggiori'),
+      r.textContent?.includes('Dove perdi di più'),
     )!;
     expect(riga).toBeDefined();
     expect(riga.classList).toContain('is-vuoto');
-    expect(riga.textContent).toContain('almeno 30 risposte');
+    expect(riga.textContent).toContain('almeno 20 mani');
     expect(
       riga.querySelector<HTMLButtonElement>('.dc__riga-azione')!.disabled,
     ).toBe(true);
-    http.verify();
-  });
-
-  it('con abbastanza risposte ma nessun bucket utile lo dice, invece di tacere', async () => {
-    const { http, el } = await monta({ ...vuoto, totalAnswered: 120 });
-    const riga = Array.from(el.querySelectorAll('.dc__riga')).find((r) =>
-      r.textContent?.includes('Le tue situazioni peggiori'),
-    )!;
-    expect(riga.textContent).toContain('Non abbiamo ancora abbastanza risposte');
-    // ⚠️ e NON anche il messaggio generico: sarebbe un secondo motivo, pure falso
-    expect(riga.textContent).not.toContain('Nessuna situazione di questo tipo');
     http.verify();
   });
 
@@ -445,6 +443,9 @@ describe('DrillConfigComponent — «situazioni peggiori» senza materiale', () 
     fixture.detectChanges();
     http.expectOne(`${API}/preflop/meta`).flush(META);
     http.expectOne(`${API}/drills/options`).flush({ combos: [] });
+    http
+      .expectOne(`${API}/drills/stato`)
+      .flush({ aperta: null, errori: 0 });
     http.expectOne(`${API}/drills/presets`).flush([]);
     http
       .expectOne(`${API}/drills/stats`)
@@ -455,7 +456,7 @@ describe('DrillConfigComponent — «situazioni peggiori» senza materiale', () 
     const el = fixture.nativeElement as HTMLElement;
     // il costruttore c'è comunque: lo storico alimenta un percorso, non la config
     expect(el.querySelectorAll('app-multi-select').length).toBe(4);
-    expect(el.textContent).toContain('Le tue situazioni peggiori');
+    expect(el.textContent).toContain('Dove perdi di più');
     http.verify();
   });
 });
@@ -485,6 +486,8 @@ describe('DrillConfigComponent — preset', () => {
     sessionsCompleted: 0,
     buckets: [],
     worstBuckets: [],
+    debolezze: [],
+    minimoDebolezza: 20,
   };
   const PRESET = [
     {
@@ -520,6 +523,9 @@ describe('DrillConfigComponent — preset', () => {
     fixture.detectChanges();
     http.expectOne(`${API}/preflop/meta`).flush(META);
     http.expectOne(`${API}/drills/options`).flush(COMBOS);
+    http
+      .expectOne(`${API}/drills/stato`)
+      .flush({ aperta: null, errori: 0 });
     http.expectOne(`${API}/drills/presets`).flush(preset);
     http.expectOne(`${API}/drills/stats`).flush(VUOTO);
     await fixture.whenStable();
@@ -629,5 +635,104 @@ describe('DrillConfigComponent — preset', () => {
     req.flush([]);
     fixture.detectChanges();
     expect(el.textContent).not.toContain('I tuoi allenamenti salvati');
+  });
+});
+
+// ── Da dove ripartire ───────────────────────────────────────────────────────
+
+describe('DrillConfigComponent — sessione a metà ed errori', () => {
+  const APERTA = {
+    id: 's9',
+    config: { formats: ['spin'], questionsPerSession: 10 },
+    status: 'active',
+    questionsPerSession: 10,
+    answered: 4,
+    correct: 3,
+    accuracyPct: 75,
+    avgEvLoss: 0.1,
+    totalEvLoss: 0.4,
+  };
+
+  async function monta(stato: unknown) {
+    TestBed.configureTestingModule({
+      imports: [DrillConfigComponent],
+      providers: [
+        provideZonelessChangeDetection(),
+        provideRouter([{ path: 'allenamento/sessione', children: [] }]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ],
+    });
+    const fixture = TestBed.createComponent(DrillConfigComponent);
+    const http = TestBed.inject(HttpTestingController);
+    TestBed.inject(AuthService).user.set({
+      id: 'u1',
+      email: 'qa@bestfishforever.it',
+      role: 'USER',
+      verified: true,
+    });
+    fixture.detectChanges();
+    http
+      .expectOne(`${API}/preflop/meta`)
+      .flush({ formats: [{ format: 'spin', depths: ['10'] }], depths: [] });
+    http.expectOne(`${API}/drills/options`).flush({ combos: [] });
+    http.expectOne(`${API}/drills/presets`).flush([]);
+    http.expectOne(`${API}/drills/stats`).flush({ debolezze: [], minimoDebolezza: 20 });
+    const richiesta = http.expectOne(`${API}/drills/stato`);
+    if (stato) richiesta.flush(stato);
+    else richiesta.flush('no', { status: 500, statusText: 'KO' });
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const premi = async (testo: string) => {
+      Array.from(el.querySelectorAll('button'))
+        .find((b) => b.textContent?.trim() === testo)!
+        .click();
+      await fixture.whenStable();
+    };
+    return { http, el, premi };
+  }
+
+  it('riprende dalla mano in sospeso, senza aprirne una nuova', async () => {
+    const { http, el, premi } = await monta({ aperta: APERTA, errori: 0 });
+    expect(el.textContent).toContain('4 mani su 10');
+    await premi('Riprendi');
+    http.expectNone((r) => r.method === 'POST');
+    http.expectOne(`${API}/drills/sessions/s9/next`).flush({
+      finished: false,
+      served: 5,
+      total: 10,
+      question: { questionId: 'q', actions: [] },
+    });
+    const drill = TestBed.inject(DrillService);
+    expect(drill.total()).toBe(10);
+    expect(drill.served()).toBe(5);
+    http.verify();
+  });
+
+  it('chiude la sessione a metà e la riga se ne va', async () => {
+    const { http, el, premi } = await monta({ aperta: APERTA, errori: 0 });
+    await premi('Chiudila');
+    http.expectOne(`${API}/drills/sessions/s9/end`).flush({ ...APERTA });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(el.textContent).not.toContain('sessione a metà');
+    http.verify();
+  });
+
+  it('⚠️ il ripasso è una sessione delle mani sbagliate', async () => {
+    const { http, el, premi } = await monta({ aperta: null, errori: 7 });
+    expect(el.textContent).toContain('7 mani sbagliate');
+    await premi('Ripassa');
+    const req = http.expectOne(`${API}/drills/sessions`);
+    expect(req.request.body.ripasso).toBeTrue();
+    req.flush({ id: 'r', questionsPerSession: 7 });
+    http.expectOne(`${API}/drills/sessions/r/next`).flush({ finished: true });
+    http.verify();
+  });
+
+  it('⚠️ senza risposta sullo stato il costruttore si apre lo stesso', async () => {
+    const { http, el } = await monta(null);
+    expect(el.querySelectorAll('app-multi-select').length).toBe(4);
+    expect(el.textContent).not.toContain('Ripassa i tuoi errori');
+    http.verify();
   });
 });

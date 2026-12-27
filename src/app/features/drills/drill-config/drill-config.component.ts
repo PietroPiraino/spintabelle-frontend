@@ -16,7 +16,8 @@ import {
   DrillDifficulty,
   DrillSpotType,
   DrillPreset,
-  DrillStatsBucket,
+  DrillDebolezza,
+  DrillSessionView,
   PreflopMeta,
 } from '../../../core/models/api.models';
 import { RouterLink } from '@angular/router';
@@ -32,12 +33,12 @@ import {
   DIFFICULTY_HINTS,
   DIFFICULTY_LABELS,
   SPOT_TYPE_LABELS,
+  debolezzaLabel,
   formatLabel,
 } from '../drill-display';
 import {
   PERCORSI,
   Percorso,
-  bucketSano,
   dettaglioPercorso,
 } from '../drill-percorsi';
 import {
@@ -88,10 +89,13 @@ export class DrillConfigComponent {
 
   /**
    * Una situazione già scelta, da un link: `?formato=spin&stack=10&posizione=BTN
-   * &situazione=OPEN`. Riempie le tendine, non fa partire niente.
+   * &situazione=OPEN`. Riempie le tendine, non fa partire niente. `formato` può
+   * nominarne più d'uno, separati da virgola; `da` e `a` sono una fascia di stack.
    */
   readonly formato = input<string>();
   readonly stack = input<string>();
+  readonly da = input<string>();
+  readonly a = input<string>();
   readonly posizione = input<string>();
   readonly situazione = input<string>();
 
@@ -265,17 +269,17 @@ export class DrillConfigComponent {
   protected readonly spiegaConteggio =
     'Combinazioni di formato, profondità, posizione e tipo di situazione comprese nella scelta. Non è il numero di mani: la difficoltà filtra le mani dentro ogni situazione, quindi non cambia questo numero.';
 
-  /**
-   * I cinque bucket in cui l'utente perde più EV, dal suo storico.
-   *
-   * ⚠️ Già ripuliti con `bucketSano`: dal ripiego sulla chiave di `byBucket`
-   * escono `"10,17"` e `"spin_ante_2,5x_nolimp"`, che i DTO rifiutano entrambi.
-   * Filtrare QUI e non al momento della partenza significa che il percorso si
-   * mostra disabilitato invece di prendere un 400 sulla schermata del runner.
-   */
-  private readonly peggiori = signal<DrillStatsBucket[]>([]);
-  /** Quante risposte ha dato in tutto: sotto la soglia il percorso non serve. */
-  private readonly risposteTotali = signal(0);
+  /** La situazione in cui l'utente perde di più, da 20 risposte in su. */
+  private readonly debolezza = signal<DrillDebolezza | null>(null);
+  private readonly minimoDebolezza = signal(20);
+
+  // ── Da dove si riparte ────────────────────────────────────────────────────
+
+  /** Una sessione rimasta a metà, e quante mani ci sono da ripassare. */
+  protected readonly aperta = signal<DrillSessionView | null>(null);
+  protected readonly errori = signal(0);
+  /** ⚠️ La riga sta SOPRA il costruttore: si aspetta, o spingerebbe giù tutto. */
+  protected readonly statoLetto = signal(false);
 
   // ── I preset dello studente ───────────────────────────────────────────────
 
@@ -320,55 +324,22 @@ export class DrillConfigComponent {
     ).length;
   }
 
-  /** Sotto questa soglia lo storico non dice ancora niente di utile. */
-  private static readonly MIN_RISPOSTE_PEGGIORI = 30;
-
   /**
-   * Il percorso costruito sullo storico: dettaglio, conteggio e — se non c'è
-   * ancora materiale — il motivo per cui è spento.
-   *
-   * ⚠️ Resta VISIBILE e disabilitato invece di sparire: una voce che compare e
-   * scompare a seconda di quanto hai giocato fa cercare un guasto. E il motivo
-   * dice che cosa fare per accenderla, che è l'unica informazione utile.
+   * Il percorso costruito sullo storico. ⚠️ Senza materiale resta VISIBILE e
+   * spento, col motivo che dice come accenderlo: una voce che compare e
+   * scompare fa cercare un guasto.
    */
   private risolviPeggiori(p: Percorso) {
-    const buckets = this.peggiori();
-    if (this.risposteTotali() < DrillConfigComponent.MIN_RISPOSTE_PEGGIORI) {
-      return {
-        p,
-        conteggio: -1,
-        vuoto: true,
-        // ⚠️ Il motivo è GIÀ nella riga di dettaglio: senza questo flag il
-        // template aggiungerebbe anche il suo generico («Nessuna situazione di
-        // questo tipo nel formato scelto»), che qui è pure FALSO — non manca il
-        // materiale nei dati, manca lo storico.
-        motivoProprio: true,
-        dettaglio: `Allenati ancora un po' e qui comparirà dove sbagli di più (servono almeno ${DrillConfigComponent.MIN_RISPOSTE_PEGGIORI} risposte).`,
-      };
-    }
-    if (!buckets.length) {
-      return {
-        p,
-        conteggio: -1,
-        vuoto: true,
-        motivoProprio: true,
-        dettaglio:
-          'Non abbiamo ancora abbastanza risposte su una stessa combinazione per dire dove sbagli di più.',
-      };
-    }
-    // ⚠️ Il formato lo dettano i BUCKET, non il contesto in cima alla pagina:
-    // è l'unico percorso che ignora quella scelta, e per questo la riga di
-    // dettaglio lo NOMINA — così la sorpresa non c'è.
-    const formati = [...new Set(buckets.map((b) => b.format))];
-    const profondita = [...new Set(buckets.map((b) => b.depthLabel))];
+    const d = this.debolezza();
     return {
       p,
       conteggio: -1,
-      vuoto: false,
+      vuoto: !d,
+      // il motivo è già nella riga: quello generico del template sarebbe falso
       motivoProprio: true,
-      dettaglio: `${formati.map(formatLabel).join(', ')} · ${profondita
-        .map((d) => d.replace('.', ','))
-        .join(', ')} bb · dove perdi più EV`,
+      dettaglio: d
+        ? debolezzaLabel(d)
+        : `Servono almeno ${this.minimoDebolezza()} mani nella stessa situazione: con meno sarebbe un caso, non una debolezza.`,
     };
   }
 
@@ -541,12 +512,17 @@ export class DrillConfigComponent {
           // degrada in silenzio: niente disabling, ma il backend fa da guardia
           error: () => undefined,
         });
-        // Lo storico alimenta il solo percorso «Le tue situazioni peggiori».
-        // ⚠️ Best-effort come le altre due: senza, la pagina perde un percorso,
-        // non la configurazione. E sta QUI, dentro l'effect gated su
-        // `auth.user()`, mai nel costruttore: la rotta è pubblica e
-        // prerenderizzata, e una chiamata incondizionata sparerebbe un 401 a
-        // ogni visita anonima.
+        // ⚠️ Tutte best-effort, e QUI, dentro l'effect gated su `auth.user()`:
+        // la rotta è pubblica e prerenderizzata, e una chiamata incondizionata
+        // sparerebbe un 401 a ogni visita anonima.
+        this.drill.getStato().subscribe({
+          next: (s) => {
+            this.aperta.set(s.aperta);
+            this.errori.set(s.errori);
+            this.statoLetto.set(true);
+          },
+          error: () => this.statoLetto.set(true),
+        });
         // ⚠️ Best-effort come le altre: senza, la pagina perde la sezione dei
         // preset, non la configurazione.
         this.drill.getPresets().subscribe({
@@ -555,8 +531,8 @@ export class DrillConfigComponent {
         });
         this.drill.getStats().subscribe({
           next: (st) => {
-            this.risposteTotali.set(st.totalAnswered);
-            this.peggiori.set(st.worstBuckets.filter(bucketSano));
+            this.debolezza.set(st.debolezze[0] ?? null);
+            this.minimoDebolezza.set(st.minimoDebolezza);
           },
           error: () => undefined,
         });
@@ -607,13 +583,16 @@ export class DrillConfigComponent {
 
   /** `false` se il link non nomina un formato che esiste. */
   private applicaLink(m: PreflopMeta): boolean {
-    const formato = this.formato();
-    const dati = m.formats.find((f) => f.format === formato);
-    if (!formato || !dati) return false;
-    this.selectedFormats.set(new Set([formato]));
+    const dati = m.formats.filter((f) =>
+      this.formato()?.split(',').includes(f.format),
+    );
+    if (!dati.length) return false;
+    this.selectedFormats.set(new Set(dati.map((f) => f.format)));
     const stack = this.stack();
-    if (stack && dati.depths.includes(stack))
-      this.selectedDepths.set(new Set([depthDisplay(stack, formato)]));
+    if (stack && dati[0].depths.includes(stack))
+      this.selectedDepths.set(new Set([depthDisplay(stack, dati[0].format)]));
+    else if (this.da() || this.a())
+      this.scegliFascia(Number(this.da() ?? 0), this.a() ? Number(this.a()) : null);
     const posizione = this.posizione();
     if (posizione && this.positions.includes(posizione))
       this.selectedPositions.set(new Set([posizione]));
@@ -701,6 +680,47 @@ export class DrillConfigComponent {
     this.pruneSelections();
   }
 
+  /** «Da 11 a 15 bb», estremi compresi: 15,5 sta ancora dentro. */
+  private scegliFascia(da: number, a: number | null): void {
+    this.selectedDepths.set(
+      new Set(
+        this.availableDepths()
+          .filter((d) => d.base >= da && (a === null || d.base < a + 1))
+          .map((d) => d.display),
+      ),
+    );
+  }
+
+  protected riprendi(s: DrillSessionView): void {
+    this.drill.riprendi(s);
+    void this.router.navigate(['/allenamento/sessione']);
+  }
+
+  protected chiudiAperta(s: DrillSessionView): void {
+    this.drill.endSession(s.id).subscribe({
+      next: () => {
+        this.aperta.set(null);
+        if (this.drill.sessionId() === s.id) this.drill.reset();
+      },
+      error: () =>
+        this.avvisoPotatura.set('Non siamo riusciti a chiuderla: riprova.'),
+    });
+  }
+
+  /** Le mani la cui ultima risposta è sbagliata, dalla più cara. */
+  protected ripassa(): void {
+    this.drill.begin({
+      formats: [],
+      depths: [],
+      positions: [],
+      spotTypes: [],
+      difficulty: 'STANDARD',
+      questionsPerSession: this.questions(),
+      ripasso: true,
+    });
+    void this.router.navigate(['/allenamento/sessione']);
+  }
+
   /** Una fascia rapida seleziona il tratto contiguo che ci ricade dentro. */
   protected applicaFascia(f: { min: number; max: number }): void {
     this.selectedDepths.set(
@@ -786,30 +806,15 @@ export class DrillConfigComponent {
    */
   protected avviaPercorso(p: Percorso): void {
     if (p.datiUtente) {
-      const buckets = this.peggiori();
-      if (!buckets.length) return;
-      // ⚠️ Anche questo percorso SCRIVE I SIGNAL e passa dallo `start()` di
-      // sempre — la regola portante di `drill-percorsi.ts`. La tentazione era
-      // comporre il payload a mano con le `depth_label` grezze dello storico,
-      // ma allora aprendo «Personalizza» subito dopo si sarebbe letto «tutte le
-      // profondità» mentre la sessione girava su cinque valori: il pannello
-      // avrebbe mentito su ciò che era appena partito.
-      // ⚠️ Il prezzo, dichiarato: le etichette grezze si traducono nel valore
-      // MOSTRATO, e `10` e `10.17` collassano sullo stesso. Se i bucket
-      // toccano sia `spin` sia `spin_ante`, la sessione prende entrambe — ma
-      // entrambi quei formati sono comunque fra i selezionati, quindi è
-      // materiale legittimo, non un allargamento arbitrario.
-      const grezze = new Set(buckets.map((b) => b.depthLabel));
-      this.selectedFormats.set(new Set(buckets.map((b) => b.format)));
-      this.selectedDepths.set(
-        new Set(
-          this.availableDepths()
-            .filter((d) => d.rawLabels.some((r) => grezze.has(r)))
-            .map((d) => d.display),
-        ),
-      );
-      this.selectedPositions.set(new Set());
-      this.selectedSpotTypes.set(new Set());
+      const d = this.debolezza();
+      if (!d) return;
+      // ⚠️ Anche questo percorso SCRIVE le tendine e passa dallo `start()` di
+      // sempre: componendo il payload a mano, il costruttore direbbe un'altra
+      // cosa da quella appena partita.
+      this.selectedFormats.set(new Set(d.formats));
+      this.scegliFascia(d.da, d.a);
+      this.selectedPositions.set(new Set([d.posizione]));
+      this.selectedSpotTypes.set(new Set([d.spotType]));
       this.difficulty.set('STANDARD');
       // ⚠️ `start()` esce in silenzio se `canStart()` è falso, e un bottone che
       // non fa niente è peggio di un bottone spento. Qui può capitare in un

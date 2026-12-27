@@ -1532,6 +1532,8 @@ export interface DrillConfigPayload {
   stacks?: string[];
   difficulty: DrillDifficulty;
   questionsPerSession: number;
+  /** Le domande sono le mani sbagliate, non un'estrazione. */
+  ripasso?: boolean;
 }
 
 /** Una combinazione (formato/depth/posizione/tipo-spot) con almeno uno spot
@@ -1652,6 +1654,26 @@ export interface DrillStatsBucket {
   avgEvLoss: number;
 }
 
+/** Dove si perde di più: posizione, situazione e fascia di stack. */
+export interface DrillDebolezza {
+  gioco: string;
+  formats: string[];
+  posizione: string;
+  spotType: DrillSpotType;
+  da: number;
+  /** `null` = da qui in su. */
+  a: number | null;
+  risposte: number;
+  corrette: number;
+  avgEvLoss: number;
+}
+
+/** La sessione rimasta a metà e quante mani ci sono da ripassare. */
+export interface DrillStato {
+  aperta: DrillSessionView | null;
+  errori: number;
+}
+
 export interface DrillStats {
   totalAnswered: number;
   totalCorrect: number;
@@ -1661,6 +1683,8 @@ export interface DrillStats {
   sessionsCompleted: number;
   buckets: DrillStatsBucket[];
   worstBuckets: DrillStatsBucket[];
+  debolezze: DrillDebolezza[];
+  minimoDebolezza: number;
 }
 
 export interface DrillAttempt {

@@ -12,6 +12,7 @@ import {
   DrillQuestion,
   DrillSessionsPage,
   DrillSessionView,
+  DrillStato,
   DrillStats,
 } from '../models/api.models';
 
@@ -50,6 +51,8 @@ export class DrillService {
   readonly lastResult = signal<DrillAnswerResult | null>(null);
   readonly answers = signal<DrillAnswerLog[]>([]);
   readonly errorMsg = signal<string | null>(null);
+  /** Le risposte date prima di riprendere una sessione interrotta. */
+  readonly giaDate = signal({ risposte: 0, corrette: 0, persa: 0 });
   /** true mentre l'invio della risposta è in corso (blocca il doppio click). */
   readonly submitting = signal(false);
 
@@ -57,7 +60,9 @@ export class DrillService {
   readonly answeredCount = computed(() => this.answers().length);
   /** Chiusa prima dell'ultima mano. */
   readonly interrotta = computed(
-    () => this.answers().length > 0 && this.answers().length < this.total(),
+    () =>
+      this.answers().length > 0 &&
+      this.giaDate().risposte + this.answers().length < this.total(),
   );
 
   // ── chiamate REST ─────────────────────────────────────────────────────────
@@ -86,6 +91,11 @@ export class DrillService {
       `${API}/drills/sessions/${id}/end`,
       {},
     );
+  }
+
+  /** Cosa c'è da riprendere: la sessione a metà e gli errori. */
+  getStato(): Observable<DrillStato> {
+    return this.http.get<DrillStato>(`${API}/drills/stato`);
   }
 
   getStats(): Observable<DrillStats> {
@@ -161,6 +171,21 @@ export class DrillService {
     });
   }
 
+  /** Riprende una sessione interrotta: il server ripropone la mano in sospeso. */
+  riprendi(s: DrillSessionView): void {
+    if (this.sessionId() === s.id && this.question()) return;
+    this.reset();
+    this.config.set(s.config);
+    this.sessionId.set(s.id);
+    this.total.set(s.questionsPerSession);
+    this.giaDate.set({
+      risposte: s.answered,
+      corrette: s.correct,
+      persa: s.totalEvLoss,
+    });
+    this.loadNext();
+  }
+
   /** Chiede la prossima domanda; se la sessione è finita passa a 'finished'. */
   loadNext(): void {
     const id = this.sessionId();
@@ -206,9 +231,14 @@ export class DrillService {
         this.answers.update((a) => [...a, { question: q, result: res }]);
         this.phase.set('feedback');
       },
-      error: () => {
+      error: (err) => {
         this.submitting.set(false);
-        this.errorMsg.set('Errore nel salvataggio della risposta. Riprova.');
+        // 409: la sessione è stata chiusa altrove, riprovare non serve
+        this.errorMsg.set(
+          err?.status === 409
+            ? 'Questa sessione è stata chiusa: ne hai aperta un’altra. Premi «Termina».'
+            : 'Errore nel salvataggio della risposta. Riprova.',
+        );
       },
     });
   }
@@ -244,6 +274,7 @@ export class DrillService {
     this.question.set(null);
     this.lastResult.set(null);
     this.answers.set([]);
+    this.giaDate.set({ risposte: 0, corrette: 0, persa: 0 });
     this.served.set(0);
     this.total.set(0);
     this.phase.set('idle');

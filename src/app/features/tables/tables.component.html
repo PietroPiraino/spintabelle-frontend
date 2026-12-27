@@ -1,4 +1,4 @@
-<section class="section pf">
+<section class="section pf" [class.pf--strumento]="auth.isAuthenticated()">
   <div class="container">
     <!--
       ⚠️ Il ramo anonimo qui sotto è ESATTAMENTE ciò che finisce nell'HTML
@@ -256,7 +256,22 @@
             }
           </div>
 
-          <div class="pf__variants" role="group" aria-label="Varianti">
+          <button
+            type="button"
+            class="pf__varianti-btn"
+            aria-controls="pf-varianti"
+            [attr.aria-expanded]="variantiAperte()"
+            (click)="variantiAperte.set(!variantiAperte())"
+          >
+            Varianti{{ variantiAttive().length ? ': ' + variantiAttive().join(', ') : '' }}
+          </button>
+          <div
+            id="pf-varianti"
+            class="pf__variants"
+            [class.is-aperte]="variantiAperte()"
+            role="group"
+            aria-label="Varianti"
+          >
             <button
               type="button"
               class="pf__switch"
@@ -411,7 +426,7 @@
                   }
                   <span class="pf__pot">Piatto <b>{{ formatBbLabel(n.pot) }} bb</b></span>
                 </div>
-                <div class="pf__steps" aria-label="Sequenza delle decisioni">
+                <div #passi class="pf__steps" aria-label="Sequenza delle decisioni">
                   @for (s of timeline(); track s.index) {
                     @if (!s.current) {
                       <button
@@ -441,6 +456,10 @@
                   }
                 </div>
               </div>
+
+              @if (avviso(); as testo) {
+                <p class="pf__avviso" role="status">{{ testo }}</p>
+              }
 
               <div class="pf__actions" role="group" aria-label="Azioni disponibili">
                 @for (b of actionButtons(); track b.action.code) {
@@ -474,6 +493,14 @@
                   (handPick)="onHandPick($event)"
                 />
               </div>
+              <p class="pf__allenati">
+                <a
+                  routerLink="/allenamento"
+                  [queryParams]="allenamento()"
+                  class="btn btn--ghost"
+                  >Allenati su questa situazione</a
+                >
+              </p>
             } @else if (loading()) {
               <div class="pf__skeleton" aria-hidden="true">
                 @for (i of skeletonCells; track i) {

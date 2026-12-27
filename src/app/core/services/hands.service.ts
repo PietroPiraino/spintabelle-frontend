@@ -17,6 +17,9 @@ const API = environment.API_URL;
 /** I filtri della libreria. ⚠️ Devono rispecchiare `LibreriaDto` del server. */
 export interface HandLibraryFilters {
   gameType?: string;
+  /** Posizione e stack sono dell'EROE. ⚠️ Mai un filtro per avversario. */
+  posizione?: string;
+  stack?: string;
   q?: string;
   ordina?: 'data' | 'piatto';
   verso?: 'asc' | 'desc';
@@ -109,6 +112,8 @@ export class HandsService {
   mie(page = 1, limit = 24, filtri: HandLibraryFilters = {}): Observable<HandMineList> {
     let params = new HttpParams().set('page', page).set('limit', limit);
     if (filtri.gameType) params = params.set('gameType', filtri.gameType);
+    if (filtri.posizione) params = params.set('posizione', filtri.posizione);
+    if (filtri.stack) params = params.set('stack', filtri.stack);
     if (filtri.q?.trim()) params = params.set('q', filtri.q.trim());
     if (filtri.ordina) params = params.set('ordina', filtri.ordina);
     if (filtri.verso) params = params.set('verso', filtri.verso);

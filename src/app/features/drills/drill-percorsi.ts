@@ -38,7 +38,7 @@ export interface Percorso {
   difficulty?: DrillDifficulty;
   /**
    * Il percorso si costruisce sullo STORICO dell'utente, non su questi campi:
-   * formato e profondità arrivano da `worstBuckets`, e con essi la riga di
+   * arriva tutto dalla prima riga di `debolezze`, e con essa la riga di
    * dettaglio. È l'unico che ignora il formato scelto nel contesto — e lo
    * dichiara, nominando il formato vero nella propria riga.
    */
@@ -110,41 +110,12 @@ export const PERCORSI: readonly Percorso[] = [
   },
   {
     id: 'peggiori',
-    titolo: 'Le tue situazioni peggiori',
+    titolo: 'Dove perdi di più',
     perche:
-      'Le cinque combinazioni in cui, sul tuo storico, perdi più EV. Non è un percorso che abbiamo scelto noi: lo hai scritto tu rispondendo.',
+      'La situazione in cui, sul tuo storico, ogni mano ti costa di più. Non è un percorso che abbiamo scelto noi: lo hai scritto tu rispondendo.',
     datiUtente: true,
   },
 ] as const;
-
-/**
- * Ripulisce ciò che arriva da `worstBuckets` prima di comporre il payload.
- *
- * ⚠️ NON è prudenza generica: `bucketKey` sostituisce ogni `.` con `,` (il
- * punto è il separatore di path in Mongo), e `getStats` ricade sulla chiave
- * quando i campi `format`/`depthLabel` non sono sul documento — cosa vera per
- * ogni riga scritta prima che quei due `$set` esistessero. Dal ripiego escono
- * `"10,17"` e `"spin_ante_2,5x_nolimp"`, che i DTO rifiutano **entrambi**:
- * `DEPTH_RE` vuole il punto decimale e `PREFLOP_FORMAT_PATTERN` pure.
- *
- * Il fallimento sarebbe il peggiore possibile: 400 sull'intera chiamata, per
- * un array che l'utente non ha mai visto, sulla schermata del runner — cioè
- * dopo un cambio di rotta rispetto al punto in cui ha premuto.
- *
- * ⚠️ Le due espressioni sono lo SPECCHIO di quelle del backend
- * (`start-session.dto.ts` e `preflop.types.ts`): due copie, due repo, nessuna
- * guardia che le confronti. Se una delle due cambia, questa va cambiata a mano.
- */
-export function bucketSano(b: {
-  format: string;
-  depthLabel: string;
-}): boolean {
-  return (
-    /^(spin|husng)(_asymmetric)?(_ante)?(_\d+(\.\d+)?x_nolimp)?$/.test(
-      b.format,
-    ) && /^\d{1,3}(\.\d{1,3})?$/.test(b.depthLabel)
-  );
-}
 
 /**
  * La riga di dettaglio di un percorso, generata e mai scritta a mano.

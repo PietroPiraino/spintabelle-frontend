@@ -161,3 +161,17 @@
   font-size: 0.82rem;
   color: var(--text-muted);
 }
+
+.fb__tabella {
+  margin: 0;
+  padding: 0.9rem 1.2rem 0;
+  color: var(--text-muted);
+  line-height: 1.5;
+
+  a {
+    color: var(--copper-testo);
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+}

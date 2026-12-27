@@ -104,45 +104,20 @@
   min-width: 0;
 }
 
-// ── l'invito a ruotare il telefono ────────────────────────────────────
-// ⚠️ **Codice nuovo: nel progetto non esisteva alcuna gestione
-// dell'orientamento.** In verticale su un telefono il feltro resta largo ~358px
-// e il tavolo si disfa (targhe sul board, nickname ridotti a tre lettere e
-// un'ellissi). Meglio dire che serve più larghezza che disegnare una cosa
-// illeggibile e lasciar credere che sia quello il tavolo.
-// ⚠️ **Sostituisce il tavolo E TUTTO CIÒ CHE LO PILOTA.** Prima il feltro
-// spariva ma restavano la barra dei comandi, la riga della decisione e la linea
-// del tempo: comandi che muovono un tavolo invisibile, cioè un'interfaccia che
-// finge di funzionare. Ora restano solo il titolo (si sa che mano è), l'invito a
-// girare e il blocco di condivisione.
-// ⚠️⚠️ **`.rp__share` NON si nasconde, e non è una preferenza di resa**: dentro
-// c'è «Segnala questa mano», che funziona **senza account** ed è una condizione
-// di liceità del trattamento (`gdpr/valutazione-replayer-mani.md`). Una via con
-// cui un terzo esercita i propri diritti non può dipendere da come si tiene in
-// mano il telefono. Una media query che la nascondesse sarebbe un problema
-// legale, non un difetto di CSS.
-// ⚠️ È una regola CSS e non un signal: l'orientamento cambia senza che nessuno
-// tocchi la pagina, e un listener di resize in zoneless è codice che si può
-// ⚠️ **Il blocco «telefono in verticale» NON sta più qui: è in fondo al file,**
-// accanto a quello orizzontale. Stava in cima e le sue regole **perdevano per
-// ordine di sorgente**: `display: none` su `.rp__barra` non faceva niente,
-// perché `.rp__barra { display: flex }` è dichiarato novecento righe più sotto e
-// a parità di specificità vince l'ultimo. Il sintomo era muto — nessun errore,
-// la regola presente nel CSS servito, e i comandi comunque a schermo.
-
-// Un telefono stilizzato che ruota: disegnato, non un'emoji.
-.rp__ruota-icona {
-  display: grid;
-  place-items: center;
-  width: 3.4rem;
-  height: 3.4rem;
-}
+// ── telefono in verticale ─────────────────────────────────────────────
+// Il tavolo non ci sta: si legge la mano (`app-hand-lettura`) e l'invito a
+// girare è una riga. Si nascondono anche i comandi, che muoverebbero un tavolo
+// invisibile.
+// ⚠️⚠️ **`.rp__share` NON si nasconde mai**: dentro c'è «Segnala questa mano»,
+// che funziona senza account ed è una condizione di liceità
+// (`gdpr/valutazione-replayer-mani.md`).
 
 .rp__ruota-tel {
-  width: 1.6rem;
-  height: 2.6rem;
+  flex: none;
+  width: 0.8rem;
+  height: 1.3rem;
   border: 2px solid var(--copper-500);
-  border-radius: 0.35rem;
+  border-radius: 0.2rem;
   animation: rp-ruota 2.6s var(--ease-out) infinite;
 }
 
@@ -160,17 +135,20 @@
   }
 }
 
-.rp__ruota-t {
+.rp__tabella,
+.rp__invito {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem 0.9rem;
   margin: 0;
-  font-family: var(--font-display);
-  font-size: 1.05rem;
+  color: var(--text-muted);
+  text-align: center;
 }
 
-.rp__ruota-p {
-  margin: 0;
-  max-width: 30ch;
-  color: var(--text-muted);
-  font-size: 0.9rem;
+.rp__share .btn--sm {
+  min-height: 44px;
 }
 
 // ── il tavolo ─────────────────────────────────────────────────────────
@@ -1609,14 +1587,11 @@
   }
 
   .rp__ruota {
-    display: grid;
-    justify-items: center;
+    display: flex;
+    align-items: center;
     gap: 0.6rem;
-    padding: 2.2rem 1.2rem;
-    border-radius: var(--radius);
-    border: 1px dashed var(--line-strong);
-    background: var(--surface-1);
-    text-align: center;
+    margin: 0 0 1rem;
+    color: var(--text-muted);
   }
 }
 

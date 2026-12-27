@@ -149,6 +149,25 @@ const FORMATI: { valore: HandGameType | ''; etichetta: string }[] = [
   { valore: 'CASH', etichetta: 'Cash game' },
 ];
 
+/** La tua posizione al tavolo. ⚠️ I valori sono `HAND_POSITIONS` del server. */
+const POSIZIONI = [
+  { valore: '', etichetta: 'Tutte le posizioni' },
+  { valore: 'BTN', etichetta: 'Bottone' },
+  { valore: 'SB', etichetta: 'Piccolo buio' },
+  { valore: 'BB', etichetta: 'Grande buio' },
+  { valore: 'CO', etichetta: 'Cut-off' },
+  { valore: 'HJ', etichetta: 'Hijack' },
+];
+
+/** Il tuo stack a inizio mano. ⚠️ I valori sono `FASCE_STACK` del server. */
+const STACK = [
+  { valore: '', etichetta: 'Tutti gli stack' },
+  { valore: 'fino10', etichetta: 'Fino a 10 bb' },
+  { valore: '11-15', etichetta: '11-15 bb' },
+  { valore: '16-25', etichetta: '16-25 bb' },
+  { valore: 'oltre25', etichetta: 'Oltre 25 bb' },
+];
+
 @Component({
   selector: 'app-my-hands',
   imports: [DatePipe, FormsModule, IconComponent, PlayingCardComponent, RouterLink],
@@ -164,6 +183,8 @@ export class MyHandsComponent {
   protected readonly auth = inject(AuthService);
 
   protected readonly formati = FORMATI;
+  protected readonly posizioni = POSIZIONI;
+  protected readonly fasce = STACK;
 
   // ── libreria ──────────────────────────────────────────────────────────
   protected readonly items = signal<HandMineView[]>([]);
@@ -185,6 +206,8 @@ export class MyHandsComponent {
 
   // ── filtri ────────────────────────────────────────────────────────────
   protected readonly formato = signal<HandGameType | ''>('');
+  protected readonly posizione = signal('');
+  protected readonly stack = signal('');
   protected readonly ricerca = signal('');
   private readonly digitato$ = new Subject<void>();
 
@@ -258,6 +281,8 @@ export class MyHandsComponent {
     this.hands
       .mie(pagina, this.perPagina, {
         gameType: this.formato() || undefined,
+        posizione: this.posizione() || undefined,
+        stack: this.stack() || undefined,
         q: this.ricerca(),
       })
       .subscribe({
@@ -293,14 +318,30 @@ export class MyHandsComponent {
     this.carica(1);
   }
 
+  protected cambiaPosizione(v: string): void {
+    this.posizione.set(v);
+    this.carica(1);
+  }
+
+  protected cambiaStack(v: string): void {
+    this.stack.set(v);
+    this.carica(1);
+  }
+
   protected azzeraFiltri(): void {
     this.formato.set('');
+    this.posizione.set('');
+    this.stack.set('');
     this.ricerca.set('');
     this.carica(1);
   }
 
   protected readonly filtriAttivi = computed(
-    () => !!this.formato() || !!this.ricerca().trim(),
+    () =>
+      !!this.formato() ||
+      !!this.posizione() ||
+      !!this.stack() ||
+      !!this.ricerca().trim(),
   );
 
   // ── selezione ─────────────────────────────────────────────────────────

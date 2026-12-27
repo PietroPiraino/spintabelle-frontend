@@ -128,6 +128,8 @@
 // nascosto. Il filetto sul bordo destro della colonna bloccata è ciò che segna
 // la linea di congelamento.
 .mh__scroll {
+  // àncora dei testi per lettori di schermo: senza, allargavano la pagina
+  position: relative;
   overflow-x: auto;
   background-image:
     linear-gradient(to right, var(--surface-1) 55%, transparent),
@@ -471,6 +473,16 @@
   .mh__carica {
     margin-left: 0;
   }
+
+  // il formato su una riga, posizione e stack sulla seconda
+  .mh__sel {
+    flex: 1 1 40%;
+    min-width: 0;
+  }
+
+  #mh-formato {
+    flex-basis: 100%;
+  }
 }
 
 // ── riga di dettaglio per strada ──────────────────────────────────────
@@ -525,4 +537,109 @@
 .mh__cifra--vuota {
   color: var(--text-faint);
   cursor: help;
+}
+
+.mh__dett-piu,
+.mh__nota-tel {
+  display: none;
+}
+
+// ── telefono: due righe per mano ───────────────────────────────────────
+// In tabella il risultato finiva fuori dallo schermo. Livello ed EV passano nel
+// dettaglio; i comandi di riga li dà la barra della selezione.
+@media (max-width: 720px) {
+  .mh__tab,
+  .mh__tab thead,
+  .mh__tab tbody,
+  .mh__tab .mh__riga-dett,
+  .mh__tab .mh__riga-conferma {
+    display: block;
+  }
+
+  .mh__tab .mh__riga-dett > td,
+  .mh__tab .mh__riga-conferma > td {
+    display: block;
+    padding-left: 0.6rem;
+  }
+
+  .mh__tab thead tr {
+    display: flex;
+    align-items: center;
+  }
+
+  .mh__tab thead th:not(.mh__c-sel),
+  .mh__tab .mh__solo-largo,
+  .mh__tab .mh__riga .mh__c-azioni {
+    display: none;
+  }
+
+  .mh__tab thead .mh__c-sel {
+    height: 44px;
+    border: 0;
+  }
+
+  .mh__tab thead tr::after {
+    content: 'Seleziona tutte';
+    color: var(--text-muted);
+    font-size: 0.85rem;
+  }
+
+  .mh__tab .mh__riga {
+    display: grid;
+    grid-template-columns: var(--mh-sel) auto minmax(0, 1fr) 44px 44px;
+    align-items: center;
+    padding-top: 0.4rem;
+    border-bottom: 1px solid var(--line);
+
+    td {
+      height: auto;
+      padding: 0;
+      border: 0;
+    }
+
+    .mh__c-sel {
+      grid-area: 1 / 1;
+    }
+
+    .mh__c-mano {
+      grid-area: 1 / 2;
+    }
+
+    .mh__c-vinto {
+      grid-area: 1 / 3;
+      padding-right: 0.6rem;
+      font-size: 1rem;
+    }
+
+    .mh__c-dett {
+      grid-area: 1 / 4;
+    }
+
+    .mh__c-rivedi {
+      grid-area: 1 / 5;
+    }
+
+    .mh__c-punto {
+      grid-area: 2 / 2 / auto / 4;
+      padding-bottom: 0.6rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .mh__c-data {
+      grid-area: 2 / 4 / auto / 6;
+      justify-self: end;
+      padding: 0 0.6rem 0.6rem 0;
+    }
+  }
+
+  .mh__dett-piu {
+    display: block;
+    margin: 0 0 0.6rem;
+    color: var(--text-muted);
+  }
+
+  .mh__nota-tel {
+    display: block;
+  }
 }

@@ -41,6 +41,30 @@
             }
           </select>
 
+          <label class="visually-hidden" for="mh-posizione">La tua posizione</label>
+          <select
+            id="mh-posizione"
+            class="input mh__sel"
+            [ngModel]="posizione()"
+            (ngModelChange)="cambiaPosizione($event)"
+          >
+            @for (p of posizioni; track p.valore) {
+              <option [value]="p.valore">{{ p.etichetta }}</option>
+            }
+          </select>
+
+          <label class="visually-hidden" for="mh-stack">Il tuo stack</label>
+          <select
+            id="mh-stack"
+            class="input mh__sel"
+            [ngModel]="stack()"
+            (ngModelChange)="cambiaStack($event)"
+          >
+            @for (f of fasce; track f.valore) {
+              <option [value]="f.valore">{{ f.etichetta }}</option>
+            }
+          </select>
+
           <label class="visually-hidden" for="mh-cerca">
             Cerca fra gli avversari e le sale
           </label>
@@ -279,7 +303,7 @@
               </thead>
               <tbody>
                 @for (r of righe(); track r.id) {
-                  <tr [class.mh__riga--vetrina]="r.inVetrina">
+                  <tr class="mh__riga" [class.mh__riga--vetrina]="r.inVetrina">
                     <td class="mh__c-sel">
                       <label class="mh__pick">
                         <input
@@ -315,7 +339,7 @@
                     <!-- ⚠️ Cella vuota finché il lotto che calcola il punto non è in linea. -->
                     <td class="mh__c-punto">{{ r.punto }}</td>
 
-                    <td class="mh__c-ico">
+                    <td class="mh__c-ico mh__c-dett">
                       <!--
                         ⚠️ Un `<button>` con `aria-expanded`/`aria-controls`
                         verso l'id della riga di dettaglio, l'idioma di
@@ -340,7 +364,7 @@
                       </button>
                     </td>
 
-                    <td class="mh__c-ico">
+                    <td class="mh__c-ico mh__c-rivedi">
                       <a
                         class="mh__ico"
                         [routerLink]="['/replayer', r.publicId]"
@@ -351,7 +375,7 @@
                       </a>
                     </td>
 
-                    <td class="mh__c-livello">{{ r.livello }}</td>
+                    <td class="mh__c-livello mh__solo-largo">{{ r.livello }}</td>
 
                     <!--
                       ⚠️ Tre classi esplicite e non `[class]="'…--'+segno"`: una
@@ -360,7 +384,7 @@
                       genere di dettaglio che si rompe in silenzio a un
                       aggiornamento.
                     -->
-                    <td class="is-num">
+                    <td class="is-num mh__c-vinto">
                       @if (r.vinto; as v) {
                         <span
                           class="mh__cifra"
@@ -372,7 +396,7 @@
                       }
                     </td>
 
-                    <td class="is-num mh__c-ev">
+                    <td class="is-num mh__c-ev mh__solo-largo">
                       @if (r.evDiff; as v) {
                         <span
                           class="mh__cifra"
@@ -451,6 +475,12 @@
                   @if (aperta() === r.id && !armataQualunque(r.id)) {
                     <tr class="mh__riga-dett" [attr.id]="'mh-dett-' + r.id">
                       <td [attr.colspan]="COLONNE">
+                        <p class="mh__dett-piu">
+                          Livello {{ r.livello }}
+                          @if (r.evDiff; as v) {
+                            · EV Diff {{ v.stima ? '~' : '' }}{{ v.testo }}
+                          }
+                        </p>
                         <div class="mh__dett">
                           @for (s of r.strade; track $index) {
                             @if (s) {
@@ -549,6 +579,9 @@
             strada viene dichiarata UNA volta. Toglierla vuol dire rimettere
             « bb» in tre colonne per riga.
           -->
+          <p class="mh__legenda mh__nota-tel">
+            Spunta una mano per eliminarla o togliere i nomi.
+          </p>
           <p class="mh__legenda">
             Il filetto ramato a sinistra segna le mani in vetrina. Il numero
             accanto alle carte comuni è il piatto a inizio strada, in grandi bui.

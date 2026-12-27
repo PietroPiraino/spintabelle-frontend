@@ -42,6 +42,13 @@
                 <b class="dres__bad">{{ actionOf(w, w.result.chosenCode) }}</b>
                 · GTO: <b>{{ actionOf(w, w.result.bestCode) }}</b>
               </div>
+              <a
+                class="dres__tabella"
+                routerLink="/tabelle"
+                [queryParams]="tabella(w.question)"
+                [attr.aria-label]="'Apri la tabella di ' + w.question.hand"
+                >Apri la tabella</a
+              >
             </div>
             <div class="dres__spot-loss">−{{ bb(w.result.evLoss) }} bb</div>
           </div>
@@ -104,21 +111,33 @@
         <app-drill-trend-chart [sessions]="trendSessions()" />
       }
 
-      @if (st.worstBuckets.length) {
-        <h3 class="dres__h3">Dove perdi di più</h3>
+      <h3 class="dres__h3">Dove perdi di più</h3>
+      @if (st.debolezze.length) {
         <ul class="dres__buckets">
-          @for (b of st.worstBuckets; track b.key) {
+          @for (d of st.debolezze; track $index) {
             <li class="dres__bucket">
               <span class="dres__bucket-name">
-                {{ formatName(b.format) }} ·
-                {{ depth(b.depthLabel, b.format) }} bb
+                {{ debolezza(d) }}
+                <span class="dres__bucket-meta">
+                  {{ bucketAcc(d.risposte, d.corrette) }} su {{ d.risposte }} mani ·
+                  −{{ bb(d.avgEvLoss) }} bb a mano
+                </span>
               </span>
-              <span class="dres__bucket-meta">
-                {{ bucketAcc(b.answered, b.correct) }} · −{{ bb(b.avgEvLoss) }} bb/mano
-              </span>
+              <a
+                class="btn btn--ghost btn--sm"
+                routerLink="/allenamento"
+                [queryParams]="allena(d)"
+                [attr.aria-label]="'Allena: ' + debolezza(d)"
+                >Allenala</a
+              >
             </li>
           }
         </ul>
+      } @else {
+        <p class="dres__nota">
+          Compare quando hai almeno {{ st.minimoDebolezza }} mani nella stessa
+          situazione: con meno sarebbe un caso, non una debolezza.
+        </p>
       }
 
       <!-- storico sessioni -->
@@ -173,12 +192,23 @@
               <div class="dres__attempt-info">
                 <div class="dres__attempt-where">
                   {{ formatName(a.format) }} ·
-                  {{ depth(a.depthLabel, a.format) }} bb · {{ a.activePosition }}
+                  {{ depth(a.depthLabel, a.format) }} bb · {{ a.activePosition }} ·
+                  {{ spotLabels[a.spotType] }}
                 </div>
                 <div class="dres__attempt-choice">
-                  {{ a.chosenCode }} <span class="dres__sep">vs</span>
-                  <b>{{ a.bestCode }}</b>
+                  {{ azione(a.chosenCode) }}
+                  @if (a.chosenCode !== a.bestCode) {
+                    <span class="dres__sep">· meglio</span>&ngsp;
+                    <b>{{ azione(a.bestCode) }}</b>
+                  }
                 </div>
+                <a
+                  class="dres__tabella"
+                  routerLink="/tabelle"
+                  [queryParams]="tabella(a)"
+                  [attr.aria-label]="'Apri la tabella di ' + a.hand"
+                  >Apri la tabella</a
+                >
               </div>
               <div class="dres__attempt-right">
                 <span

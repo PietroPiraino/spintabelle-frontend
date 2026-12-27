@@ -3,6 +3,7 @@
 import {
   DrillActionLogEntry,
   DrillConfigPayload,
+  DrillDebolezza,
   DrillDifficulty,
   DrillQuestionAction,
   DrillSpotType,
@@ -106,6 +107,7 @@ export const DIFFICULTY_LABELS: Record<DrillDifficulty, string> = {
 
 /** Riassunto leggibile della config di una sessione (per lo storico). */
 export function configSummary(c: DrillConfigPayload): string {
+  if (c.ripasso) return 'Ripasso degli errori';
   const fmt = c.formats.length
     ? c.formats.map(formatLabel).join(', ')
     : 'Tutti i formati';
@@ -116,6 +118,33 @@ export function configSummary(c: DrillConfigPayload): string {
   if (c.difficulty && c.difficulty !== 'STANDARD')
     extra.push(DIFFICULTY_LABELS[c.difficulty]);
   return [fmt, ...extra].join(' · ');
+}
+
+/** «Spin & Go · BB · Risposta all’apertura · 11-15 bb». */
+export function debolezzaLabel(d: DrillDebolezza): string {
+  const bb =
+    d.a === null
+      ? `da ${d.da} bb in su`
+      : d.da === 0
+        ? `fino a ${d.a} bb`
+        : `${d.da}-${d.a} bb`;
+  return [
+    BASE_LABELS[d.gioco === 'husng' ? 'husng' : 'spin'],
+    d.posizione,
+    SPOT_TYPE_LABELS[d.spotType],
+    bb,
+  ].join(' · ');
+}
+
+/** I parametri con cui /allenamento si apre su quella situazione. */
+export function debolezzaParametri(d: DrillDebolezza): Record<string, string> {
+  return {
+    formato: d.formats.join(','),
+    da: String(d.da),
+    ...(d.a === null ? {} : { a: String(d.a) }),
+    posizione: d.posizione,
+    situazione: d.spotType,
+  };
 }
 
 export const DIFFICULTY_HINTS: Record<DrillDifficulty, string> = {

@@ -124,8 +124,8 @@
         <details class="faq__item">
           <summary class="faq__sum"><h3 class="faq__q">Quanto dura una sessione?</h3></summary>
           <p class="faq__a">
-            La decidi tu: puoi fermarti quando vuoi e la sessione viene
-            comunque salvata. Meglio poche mani al giorno con attenzione che
+            La decidi tu: puoi fermarti quando vuoi e riprendere entro una
+            settimana da dove eri. Meglio poche mani al giorno con attenzione che
             una sessione lunga fatta in automatico.
           </p>
         </details>
@@ -162,9 +162,48 @@
       <p>Non riusciamo a caricare i formati disponibili.</p>
       <button class="btn btn--ghost" (click)="retry()">Riprova</button>
     </div>
-  } @else if (!meta()) {
+  } @else if (!meta() || !statoLetto()) {
     <div class="spinner"></div>
   } @else {
+    @if (aperta() || errori()) {
+      <ul class="dc__percorsi dc__riparti" aria-label="Da dove ripartire">
+        @if (aperta(); as s) {
+          <li class="dc__riga">
+            <div class="dc__riga-testo">
+              <span class="dc__riga-titolo">Hai una sessione a metà</span>
+              <span class="dc__dettaglio"
+                >{{ s.answered }} mani su {{ s.questionsPerSession }}</span
+              >
+            </div>
+            <div class="row dc__riga-azione">
+              <button class="btn btn--primary btn--sm" (click)="riprendi(s)">
+                Riprendi
+              </button>
+              <button class="btn btn--ghost btn--sm" (click)="chiudiAperta(s)">
+                Chiudila
+              </button>
+            </div>
+          </li>
+        }
+        @if (errori(); as n) {
+          <li class="dc__riga">
+            <div class="dc__riga-testo">
+              <span class="dc__riga-titolo">Ripassa i tuoi errori</span>
+              <span class="dc__dettaglio">
+                {{ n === 1 ? 'Una mano sbagliata' : n + ' mani sbagliate' }}: esce
+                dall'elenco quando la azzecchi
+              </span>
+            </div>
+            <button
+              class="btn btn--ghost btn--sm dc__riga-azione"
+              (click)="ripassa()"
+            >
+              Ripassa
+            </button>
+          </li>
+        }
+      </ul>
+    }
 
 
     <!-- ── Il costruttore: da qui si compone la situazione ─────────────── -->
