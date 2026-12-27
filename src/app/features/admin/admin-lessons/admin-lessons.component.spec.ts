@@ -120,6 +120,81 @@ describe('AdminLessonsComponent (pager + errori espliciti)', () => {
     expect(el.textContent).toContain('Pagina 2 di 2');
   });
 
+  describe('«Avvisa gli iscritti»', () => {
+    const el = () => fixture.nativeElement as HTMLElement;
+    const spunta = () =>
+      el().querySelector<HTMLInputElement>('[formControlName="avvisaIscritti"]');
+    const stabilizza = async () => {
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    const salva = async () => {
+      el()
+        .querySelector<HTMLButtonElement>('.mo__piede button[type="submit"]')!
+        .click();
+      await stabilizza();
+    };
+
+    it('accesa su un video nuovo, e parte con la lezione', async () => {
+      http.expectOne(isList).flush(pageOf([], 1, 0));
+      await stabilizza();
+      el().querySelector<HTMLButtonElement>('.admin-barra__crea')!.click();
+      await stabilizza();
+      expect(spunta()!.checked).toBeTrue();
+      const c = fixture.componentInstance as unknown as {
+        form: { patchValue: (v: object) => void };
+      };
+      c.form.patchValue({
+        title: 'Video nuovo',
+        description: 'Una prova',
+        bunnyEmbedUrl: 'https://iframe.mediadelivery.net/embed/1/abc',
+        categoria: '3-max',
+        videoDate: '2026-12-27',
+      });
+      await stabilizza();
+      await salva();
+      const req = http.expectOne(
+        (r) => r.method === 'POST' && r.url === `${API}/lessons`,
+      );
+      expect(req.request.body.avvisaIscritti).toBeTrue();
+      req.flush(lessonOf('nuova'));
+      await stabilizza();
+      expect(el().textContent).toContain('email agli abbonati in partenza');
+      http.expectOne((r) => r.method === 'GET' && isList(r)).flush(pageOf([], 1, 0));
+      consumaReload();
+    });
+
+    it('⚠️ in modifica non c’è e non si manda: il server la rifiuta', async () => {
+      http
+        .expectOne(isList)
+        .flush(
+          pageOf(
+            [
+              {
+                ...lessonOf('l1'),
+                categoria: '3-max',
+                stakes: 'LOW',
+                bunnyEmbedUrl: 'https://iframe.mediadelivery.net/embed/1/abc',
+              },
+            ],
+            1,
+            1,
+          ),
+        );
+      await stabilizza();
+      el().querySelector<HTMLButtonElement>('[aria-label^="Modifica"]')!.click();
+      await stabilizza();
+      expect(spunta()).toBeNull();
+      await salva();
+      const req = http.expectOne(`${API}/lessons/l1`);
+      expect('avvisaIscritti' in req.request.body).toBeFalse();
+      req.flush(lessonOf('l1'));
+      await stabilizza();
+      http.expectOne(isList).flush(pageOf([], 1, 0));
+      consumaReload();
+    });
+  });
+
   it("eliminata l'ultima lezione di una pagina, arretra alla precedente", async () => {
     http
       .expectOne(isList)

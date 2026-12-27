@@ -5,6 +5,21 @@
   sezione con un altro passo verticale, e nessuno l'aveva deciso.
 -->
 <div class="admin-users pan">
+  <!-- Registrazione persa = lezione persa: compare solo quando c'è, e prima di
+       tutto il resto, perché il file si cancella da solo dopo tre giorni. -->
+  @if (pending.registrazioni(); as n) {
+    <p class="admin-avviso admin-avviso--attenzione" data-registrazioni>
+      <span>
+        {{
+          n === 1
+            ? 'Una registrazione non è diventata un video.'
+            : n + ' registrazioni non sono diventate un video.'
+        }}
+        Il file si cancella da solo dopo tre giorni:
+        <a routerLink="/admin/live">apri le live</a>.
+      </span>
+    </p>
+  }
   <!--
     1) Code di lavoro: i QUATTRO punti dove qualcuno aspetta una decisione.
     ⚠️ La Redazione sta per PRIMA e non è un capriccio d'ordine: le altre code

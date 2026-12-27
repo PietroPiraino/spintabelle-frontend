@@ -152,7 +152,7 @@
           [attr.data-stato]="stato(p)"
         >
           <div class="live-card__when">
-            <span class="live-card__date">{{ p.startsAt | date: 'dd MMM yyyy' }}</span>
+            <span class="live-card__date">{{ p.startsAt | date: 'EEE d MMM' }}</span>
             <span class="live-card__time">{{ p.startsAt | date: 'HH:mm' }}</span>
           </div>
           <div class="live-card__body">
@@ -239,7 +239,7 @@
           @for (s of altre(); track s.id) {
             <li class="live-riga" [class.is-locked]="s.locked">
               <span class="live-riga__quando">
-                <span class="live-riga__data">{{ s.startsAt | date: 'dd MMM' }}</span>
+                <span class="live-riga__data">{{ s.startsAt | date: 'EEE d MMM' }}</span>
                 <span class="live-riga__ora">{{ s.startsAt | date: 'HH:mm' }}</span>
               </span>
               <span class="live-riga__testo">

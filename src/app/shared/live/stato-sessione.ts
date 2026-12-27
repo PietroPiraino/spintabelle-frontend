@@ -12,6 +12,14 @@ import { LiveSession } from '../../core/models/api.models';
  */
 export const ANTICIPO_APERTURA_MIN = 60;
 
+/**
+ * Per quanto una lezione in SALA resta «in corso» se nessuno la chiude: le
+ * lezioni si allungano spesso, e fino al 27/12/2026 «Entra» spariva allo scadere
+ * della durata prevista, lasciando fuori chi arrivava tardi.
+ * ⚠️ È lo stesso numero di `ONGOING_GRACE_MS` lato backend.
+ */
+export const IN_SALA_MAX_MIN = 180;
+
 /** Quanto dura una sessione che non dichiara una durata. */
 const DURATA_PREDEFINITA_MIN = 90;
 
@@ -46,7 +54,8 @@ export type StatoSessione = 'ora' | 'imminente' | 'programmata' | 'terminata';
  * questa funzione.
  */
 export function statoSessione(
-  s: Pick<LiveSession, 'startsAt' | 'durationMin' | 'ended'>,
+  s: Pick<LiveSession, 'startsAt' | 'durationMin' | 'ended'> &
+    Partial<Pick<LiveSession, 'mode'>>,
   adesso: number,
 ): StatoSessione {
   if (s.ended) return 'terminata';
@@ -57,21 +66,58 @@ export function statoSessione(
 }
 
 /**
- * «In diretta ora»: iniziata da non oltre la durata prevista e non terminata
- * dal coach.
+ * «In diretta ora». In sala: iniziata e non chiusa dal coach, per 3 ore al
+ * massimo. Esterna: fino alla durata prevista, perché lì nessuno dice al sito
+ * quando finisce.
  */
 export function isLiveNow(
-  s: Pick<LiveSession, 'startsAt' | 'durationMin' | 'ended'>,
+  s: Pick<LiveSession, 'startsAt' | 'durationMin' | 'ended'> &
+    Partial<Pick<LiveSession, 'mode'>>,
   adesso: number,
 ): boolean {
   if (s.ended) return false;
   const start = new Date(s.startsAt).getTime();
   const durata =
-    s.durationMin && s.durationMin > 0 ? s.durationMin : DURATA_PREDEFINITA_MIN;
+    s.mode === 'LIVEKIT'
+      ? IN_SALA_MAX_MIN
+      : s.durationMin && s.durationMin > 0
+        ? s.durationMin
+        : DURATA_PREDEFINITA_MIN;
   return adesso >= start && adesso <= start + durata * 60_000;
 }
 
-/** «fra 42 minuti», «fra 3 ore», «domani», «fra 5 giorni». */
+/**
+ * La sessione da mettere in evidenza: quella in corso, o la prima che comincia.
+ * ⚠️ Con due in corso vince l'ULTIMA iniziata: una sala dimenticata aperta non
+ * deve coprire la lezione vera. `elenco` è in ordine crescente, come dal server.
+ */
+export function sessioneInEvidenza(
+  elenco: readonly LiveSession[],
+  adesso: number,
+): LiveSession | null {
+  const stati = elenco.map((s) => statoSessione(s, adesso));
+  const inCorso = stati.lastIndexOf('ora');
+  const scelta =
+    inCorso > -1 ? inCorso : stati.findIndex((x) => x !== 'terminata');
+  return elenco[scelta] ?? null;
+}
+
+/** Giorni di CALENDARIO fra due istanti, nel fuso di chi guarda. */
+function giorniDiCalendario(da: number, a: number): number {
+  const giorno = (t: number) => {
+    const d = new Date(t);
+    // `Date.UTC` sui componenti locali: il cambio dell'ora non sposta il conto
+    return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000;
+  };
+  return giorno(a) - giorno(da);
+}
+
+/**
+ * «fra 42 minuti», «fra 3 ore», «domani», «fra 5 giorni».
+ *
+ * ⚠️ I giorni sono di calendario, non blocchi di 24 ore: la domenica alle 8 una
+ * lezione del lunedì alle 21:45 è «domani», non «fra 2 giorni».
+ */
 export function quandoManca(
   s: Pick<LiveSession, 'startsAt'>,
   adesso: number,
@@ -81,9 +127,28 @@ export function quandoManca(
   const min = Math.round(ms / 60_000);
   if (min < 60) return `fra ${min} minut${min === 1 ? 'o' : 'i'}`;
   const ore = Math.round(min / 60);
-  if (ore < 24) return `fra ${ore} or${ore === 1 ? 'a' : 'e'}`;
-  const giorni = Math.round(ore / 24);
+  const giorni = giorniDiCalendario(adesso, adesso + ms);
+  // a cavallo della mezzanotte le ore dicono di più: «fra 2 ore», non «domani»
+  if (giorni === 0 || ore <= 6) return `fra ${ore} or${ore === 1 ? 'a' : 'e'}`;
   return giorni === 1 ? 'domani' : `fra ${giorni} giorni`;
+}
+
+/** «oggi alle 21:45», «domani alle 21:45», «giovedì 7 gennaio, 21:45». */
+export function quandoEsteso(startsAt: string, adesso: number): string {
+  const d = new Date(startsAt);
+  const ora = d.toLocaleTimeString('it-IT', {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  const giorni = giorniDiCalendario(adesso, d.getTime());
+  if (giorni === 0) return `oggi alle ${ora}`;
+  if (giorni === 1) return `domani alle ${ora}`;
+  const giorno = d.toLocaleDateString('it-IT', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  });
+  return `${giorno}, ${ora}`;
 }
 
 /**

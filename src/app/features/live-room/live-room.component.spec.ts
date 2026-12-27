@@ -2,7 +2,7 @@ import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, provideRouter, Router } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { CONDIZIONI_VERSIONE } from '../../core/condizioni.constants';
 import { AuthService } from '../../core/services/auth.service';
 import { LiveService } from '../../core/services/live.service';
@@ -251,7 +251,7 @@ describe('LiveRoomComponent', () => {
       );
     const bottoneRec = (el: HTMLElement) =>
       Array.from(el.querySelectorAll('button')).find((b) =>
-        /Registra|Ferma/.test(b.textContent ?? ''),
+        /Registra|Ferm[ao]/.test(b.textContent ?? ''),
       );
     const testoConclusa = (el: HTMLElement) =>
       el.querySelector('.live-room__rec-fatta')?.textContent?.trim();
@@ -292,6 +292,75 @@ describe('LiveRoomComponent', () => {
       fixture.detectChanges();
       expect(bottoneRec(el)).toBeUndefined();
       expect(testoConclusa(el)).toBe('Registrazione conclusa');
+      fixture.destroy();
+    });
+
+    it('⚠️ «Ferma» vale al primo clic: LiveKit che dice ancora «registro» non lo riaccende', async () => {
+      // Segnalato dall'owner il 27/12/2026: LiveKit spegne il suo stato parecchi
+      // secondi dopo, e nel frattempo il pulsante tornava a dire «Ferma».
+      const risposta = new Subject<unknown>();
+      const stopRecording = jasmine
+        .createSpy('stopRecording')
+        .and.returnValue(risposta);
+      const fixture = await apri({ recordingAvviabile: true }, { stopRecording });
+      const el = fixture.nativeElement as HTMLElement;
+      const probe = fixture.componentInstance as unknown as RecProbe;
+      probe.applyRecording(true);
+      fixture.detectChanges();
+      const b = bottoneRec(el)!;
+      b.click();
+      fixture.detectChanges();
+      expect(b.textContent).toContain('Fermo…');
+      expect(b.disabled).toBeTrue();
+      b.click();
+      expect(stopRecording).toHaveBeenCalledTimes(1);
+
+      risposta.next({ ok: true });
+      fixture.detectChanges();
+      expect(testoConclusa(el)).toBe('Registrazione conclusa');
+      expect(el.querySelector('.live-room__rec')).toBeNull();
+
+      probe.applyRecording(true); // l'eco in ritardo di LiveKit
+      fixture.detectChanges();
+      expect(bottoneRec(el)).toBeUndefined();
+      expect(testoConclusa(el)).toBe('Registrazione conclusa');
+      fixture.destroy();
+    });
+
+    it('stop non riuscito → «Ferma» torna, e la scritta REC resta', async () => {
+      const stopRecording = jasmine
+        .createSpy('stopRecording')
+        .and.returnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+      const fixture = await apri({ recordingAvviabile: true }, { stopRecording });
+      const el = fixture.nativeElement as HTMLElement;
+      (fixture.componentInstance as unknown as RecProbe).applyRecording(true);
+      fixture.detectChanges();
+      bottoneRec(el)!.click();
+      fixture.detectChanges();
+      expect(bottoneRec(el)?.textContent).toContain('Ferma');
+      expect(bottoneRec(el)?.disabled).toBeFalse();
+      expect(el.querySelector('.live-room__rec')).not.toBeNull();
+      fixture.destroy();
+    });
+
+    it('avvio: «Avvio…» finché LiveKit non registra davvero, poi «Ferma»', async () => {
+      const startRecording = jasmine
+        .createSpy('startRecording')
+        .and.returnValue(of({ ok: true }));
+      const fixture = await apri({ recordingAvviabile: true }, { startRecording });
+      const el = fixture.nativeElement as HTMLElement;
+      const bottone = () =>
+        Array.from(el.querySelectorAll('button')).find((b) =>
+          /Registra|Ferma|Avvio/.test(b.textContent ?? ''),
+        )!;
+      bottone().click();
+      fixture.detectChanges();
+      expect(bottone().textContent).toContain('Avvio…');
+      expect(bottone().disabled).toBeTrue();
+      (fixture.componentInstance as unknown as RecProbe).applyRecording(true);
+      fixture.detectChanges();
+      expect(bottone().textContent).toContain('Ferma');
+      expect(bottone().disabled).toBeFalse();
       fixture.destroy();
     });
 

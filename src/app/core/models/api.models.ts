@@ -268,6 +268,8 @@ export interface LessonPayload {
    * select sul valore vuoto prende un 400 che parla in inglese.
    */
   categoria?: LessonCategory;
+  /** Solo alla creazione: Discord ed email agli abbonati. In modifica è un 400. */
+  avvisaIscritti?: boolean;
 }
 
 // ----- Documenti / Risorse (libreria file scaricabili, pagina /docs) -----
@@ -840,6 +842,13 @@ export interface PublishRecordingPayload {
 }
 
 /** Token per entrare in una stanza on-site (LIVEKIT). */
+/** `GET /live/prossima`: quel che si può dire a chi non ha un account. */
+export interface ProssimaLivePubblica {
+  inizio: string;
+  durataMin: number | null;
+  inCorso: boolean;
+}
+
 export interface LiveRoomToken {
   token: string;
   url: string;

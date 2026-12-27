@@ -17,9 +17,9 @@ import { SeoService } from '../../core/services/seo.service';
 import { apiErrorMessage } from '../../core/utils/http-error';
 import { HeroCardsComponent } from '../../shared/ui/hero-cards/hero-cards.component';
 import {
-  isLiveNow,
   orologio,
   quandoManca,
+  sessioneInEvidenza,
   statoSessione,
   StatoSessione,
 } from '../../shared/live/stato-sessione';
@@ -118,14 +118,6 @@ export class LiveComponent {
   }
 
   /**
-   * "In diretta ora": iniziata da non oltre la durata prevista (default 90 min)
-   * e non terminata dal coach. Usata per il badge nella lista.
-   */
-  protected isLiveNow(s: LiveSession): boolean {
-    return isLiveNow(s, this.adesso());
-  }
-
-  /**
    * Lo stato di una sessione, in quattro gradi.
    *
    * ⚠️ PERCHÉ ESISTE. Fino al 27/08/2026 «Entra nella stanza» compariva con lo
@@ -158,11 +150,9 @@ export class LiveComponent {
   }
 
   /** La sessione da mettere in evidenza: quella in diretta, o la prima futura. */
-  protected readonly inEvidenza = computed(() => {
-    const elenco = this.sessions();
-    if (!elenco?.length) return null;
-    return elenco.find((s) => this.stato(s) === 'ora') ?? elenco.find((s) => !s.ended) ?? null;
-  });
+  protected readonly inEvidenza = computed(() =>
+    sessioneInEvidenza(this.sessions() ?? [], this.adesso()),
+  );
 
   /** Tutte le altre, nell'ordine in cui arrivano dal server. */
   protected readonly altre = computed(() => {

@@ -77,11 +77,14 @@
         finché non si cambia vista. Il conteggio nel riassunto dice se vale la
         pena aprirlo — ed è per questo che «da pubblicare» sta lì.
       -->
-      <details class="admin-modale__sez" [open]="daPubblicare() > 0">
+      <details class="admin-modale__sez" [open]="daPubblicare() > 0 || fallite() > 0">
         <summary class="admin-modale__sum">
           Sessioni passate ({{ passate().length }})
           @if (daPubblicare(); as n) {
             <span class="badge badge--free">{{ n }} da pubblicare</span>
+          }
+          @if (fallite(); as n) {
+            <span class="badge badge--premium">{{ n }} non {{ n === 1 ? 'riuscita' : 'riuscite' }}</span>
           }
         </summary>
         <div class="admin-modale__corpo">
@@ -549,7 +552,7 @@
               </label>
               <label class="row admin-panel__check">
                 <input type="checkbox" formControlName="notify" />
-                Avvisa gli iscritti (Discord + email agli abbonati del tier)
+                Avvisa gli iscritti (Discord ed email agli abbonati)
               </label>
             </form>
     </div>

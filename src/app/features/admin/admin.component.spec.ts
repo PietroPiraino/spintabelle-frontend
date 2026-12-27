@@ -28,17 +28,20 @@ describe('AdminComponent (shell dashboard)', () => {
     r.url === `${API}/admin/hands/reports/pending-count`;
   const isCanale = (r: { url: string }) =>
     r.url === `${API}/admin/canale/pending-count`;
+  const isRegistrazioni = (r: { url: string }) =>
+    r.url === `${API}/live/pending-count`;
 
   const el = () => fixture.nativeElement as HTMLElement;
   const text = () => el().textContent ?? '';
 
-  /** Risponde ai CINQUE conteggi del costruttore (`AdminPendingService`). */
+  /** Risponde ai SEI conteggi del costruttore (`AdminPendingService`). */
   const flushPending = async (
     richieste: number | null,
     inVerifica: number | null,
     inCoda: number | null = 0,
     segnalazioni: number | null = 0,
     canale: number | null = 0,
+    registrazioni = 0,
   ) => {
     const reqRichieste = http.expectOne(isRichieste);
     if (richieste === null) {
@@ -76,6 +79,9 @@ describe('AdminComponent (shell dashboard)', () => {
     } else {
       reqCanale.flush({ inAttesa: canale });
     }
+    http
+      .expectOne(isRegistrazioni)
+      .flush({ registrazioniFallite: registrazioni });
     await fixture.whenStable();
     fixture.detectChanges();
   };
@@ -136,6 +142,11 @@ describe('AdminComponent (shell dashboard)', () => {
     // ⚠️ la terza fonte: con un ternario a due rami la Redazione mostrerebbe
     // in silenzio il conteggio delle affiliazioni
     expect(badgeOf('Redazione')).toBe('4');
+  });
+
+  it('una registrazione non riuscita accende il numero sulla voce «Live»', async () => {
+    await flushPending(0, 0, 0, 0, 0, 1);
+    expect(badgeOf('Live')).toBe('1');
   });
 
   it('NASCONDE il badge su errore o zero: mai un errore, mai uno "0"', async () => {

@@ -73,7 +73,15 @@
                   (click)="toggleRecording()"
                 >
                   <app-icon [name]="recording() ? 'square' : 'record'" [size]="16" />
-                  {{ recPending() ? '…' : recording() ? 'Ferma' : 'Registra' }}
+                  {{
+                    recPending()
+                      ? recording()
+                        ? 'Fermo…'
+                        : 'Avvio…'
+                      : recording()
+                        ? 'Ferma'
+                        : 'Registra'
+                  }}
                 </button>
               } @else {
                 <span

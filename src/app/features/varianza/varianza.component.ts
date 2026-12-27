@@ -113,14 +113,14 @@ export class VarianzaComponent {
   protected readonly maxGames = MAX_GAMES;
   /** Percentili mostrati nella tabella di distribuzione. */
   protected readonly distPercentiles = [0.99, 0.95, 0.9, 0.7, 0.5, 0.3, 0.1, 0.05, 0.01];
-  /** Mascotte 3D (polpo) mostrata nell'empty-state. */
-  protected readonly octopusSpec: SubscribeModelSpec = {
-    url: '/models/octopus.glb',
-    alt: 'Polpo, mascotte del simulatore di varianza',
+  /** Mascotte 3D (pesce rosso) mostrata nell'empty-state. */
+  protected readonly mascotteSpec: SubscribeModelSpec = {
+    url: '/models/fish.glb',
+    alt: 'Pesce rosso, mascotte del simulatore di varianza',
     accent: 0xff6a1f,
-    baseRotation: [0, -1.4, 0], // volto verso l'utente
-    tint: { match: 'Scene', color: 0xff7a3a }, // virato corallo in stile BFF
-    scale: 0.72, // margine nel riquadro: niente taglio su mobile + alone visibile
+    baseRotation: [-0.12, 1.25, 0], // tre quarti, verso chi guarda
+    tint: { match: 'Fish_01', color: 0xff7a1e }, // rosso-arancio in stile BFF
+    scale: 0.8, // margine nel riquadro: niente taglio su mobile
   };
 
   // --- stato del form ---

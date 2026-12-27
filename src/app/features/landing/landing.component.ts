@@ -18,6 +18,8 @@ import { SuitDividerLiveComponent } from '../../shared/suit-divider-live/suit-di
 import { SOCIAL_LINKS } from '../../core/social-links';
 import { IconComponent, IconName } from '../../shared/ui/icon/icon.component';
 import { VideoYoutubeComponent } from '../../shared/ui/video-youtube/video-youtube.component';
+import { ProssimaLiveComponent } from '../../shared/live/prossima-live/prossima-live.component';
+import { ProssimaLiveService } from '../../shared/live/prossima-live/prossima-live';
 import { Hero3dComponent } from './hero-3d/hero-3d.component';
 
 @Component({
@@ -29,6 +31,7 @@ import { Hero3dComponent } from './hero-3d/hero-3d.component';
     SuitDividerLiveComponent,
     IconComponent,
     VideoYoutubeComponent,
+    ProssimaLiveComponent,
   ],
   templateUrl: './landing.component.html',
   styleUrl: './landing.component.scss',
@@ -36,6 +39,7 @@ import { Hero3dComponent } from './hero-3d/hero-3d.component';
 })
 export class LandingComponent {
   protected readonly auth = inject(AuthService);
+  protected readonly live = inject(ProssimaLiveService);
   private readonly newsApi = inject(NewsService);
   private readonly canaleApi = inject(CanaleService);
   private readonly seo = inject(SeoService);

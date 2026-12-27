@@ -573,3 +573,18 @@ describe('AdminLiveComponent — chi conduce e riapertura (12/10/2026)', () => {
     expect(buttonWith(el, 'Riapri la sala')).toBeUndefined();
   });
 });
+
+describe('AdminLiveComponent — registrazione non riuscita', () => {
+  const giorniFa = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
+
+  it('apre da solo le passate e la conta; una vecchia di dieci giorni no', async () => {
+    const { http, el } = await bootstrap([
+      readySession({ startsAt: giorniFa(1), ended: true, recordingState: 'FAILED' }),
+      readySession({ id: 's9', startsAt: giorniFa(10), ended: true, recordingState: 'FAILED' }),
+    ]);
+    const passate = el.querySelector<HTMLDetailsElement>('details.admin-modale__sez')!;
+    expect(passate.open).toBeTrue();
+    expect(passate.querySelector('summary')!.textContent).toContain('1 non riuscita');
+    http.verify();
+  });
+});

@@ -156,7 +156,18 @@ export class LiveRoomComponent implements OnDestroy {
   });
   // inline-confirm azioni distruttive (chiave attiva, es. 'muteAll'/'endLive'/'kick:<id>') o null
   protected readonly confirming = signal<string | null>(null);
-  protected readonly recPending = signal(false); // avvio/stop registrazione in corso
+  // Avvio/stop in corso. ⚠️ Sull'AVVIO resta acceso finché LiveKit non dice che
+  // sta registrando: prima si spegneva alla risposta del server, e per qualche
+  // secondo il pulsante tornava a dire «Registra».
+  protected readonly recPending = signal(false);
+  private recAvvioTimer: ReturnType<typeof setTimeout> | null = null;
+  /**
+   * Fermata da qui. LiveKit continua a dire «sto registrando» per parecchi
+   * secondi, mentre chiude il file: da questo momento non gli si dà più retta, o
+   * il pulsante torna a dire «Ferma» e sembra che il clic non sia servito
+   * (segnalato dall'owner il 27/12/2026).
+   */
+  private recFermata = false;
   protected readonly muteAllPending = signal(false); // "muta tutti" in corso
   // Fase 3 — "alza la mano" + avvisi
   // coach: identità → richieste in sospeso ('mic'=parola, 'screen'=schermo)
@@ -388,6 +399,12 @@ export class LiveRoomComponent implements OnDestroy {
       // all'inizio reale dal backend (non al momento del join). Le transizioni
       // osservate dal vivo in stanza arrivano poi via RecordingStatusChanged
       // (senza ancora → Date.now(), che lì è corretto).
+      // Rientrando subito dopo uno stop LiveKit la dà ancora per attiva: fa
+      // fede il server, che sa che è già stata fermata.
+      this.recFermata =
+        tok.recordingEnabled &&
+        tok.recordingAvviabile === false &&
+        !tok.recordingStartedAt;
       this.applyRecording(room.isRecording, tok.recordingStartedAt);
       this.refreshCount();
       this.rebuildRoster();
@@ -1130,7 +1147,7 @@ export class LiveRoomComponent implements OnDestroy {
     void this.init(this.id());
   }
 
-  /** Coach: avvia/ferma la registrazione (lo stato REC arriva poi via evento). */
+  /** Coach: avvia/ferma la registrazione. */
   protected toggleRecording(): void {
     if (this.recPending()) return;
     this.recPending.set(true);
@@ -1141,10 +1158,23 @@ export class LiveRoomComponent implements OnDestroy {
       : this.liveApi.startRecording(id);
     req$.subscribe({
       next: () => {
-        this.recPending.set(false);
-        // lo stop è definitivo: «Registra» non deve ricomparire nell'attimo in
-        // cui l'evento di LiveKit non è ancora arrivato
-        if (stop) this.recordingAvviabile.set(false);
+        if (stop) {
+          this.recPending.set(false);
+          this.recFermata = true;
+          this.applyRecording(false);
+          this.toast.success(
+            'Registrazione conclusa. Fra qualche minuto il video è nel pannello.',
+          );
+          return;
+        }
+        // l'evento può essere già arrivato, prima della risposta
+        if (this.recording()) return this.recPending.set(false);
+        this.recAvvioTimer = setTimeout(() => {
+          this.recPending.set(false);
+          this.toast.error(
+            'La registrazione non risulta ancora partita. Controlla la scritta REC prima di riprovare.',
+          );
+        }, 30_000);
       },
       error: (err: unknown) => {
         this.recPending.set(false);
@@ -1166,6 +1196,12 @@ export class LiveRoomComponent implements OnDestroy {
    * osservate dal vivo in stanza l'ancora è assente → si usa Date.now().
    */
   private applyRecording(active: boolean, anchorIso?: string | null): void {
+    if (this.recFermata) active = false;
+    if (active && this.recAvvioTimer) {
+      clearTimeout(this.recAvvioTimer);
+      this.recAvvioTimer = null;
+      this.recPending.set(false);
+    }
     const was = this.recording();
     this.recording.set(active);
     // una registrazione che finisce non si può riavviare (vedi recordingAvviabile)
@@ -1282,6 +1318,7 @@ export class LiveRoomComponent implements OnDestroy {
   ngOnDestroy(): void {
     this.disposed = true;
     if (this.recTimer) clearInterval(this.recTimer);
+    if (this.recAvvioTimer) clearTimeout(this.recAvvioTimer);
     if (this.controlsTimer) clearTimeout(this.controlsTimer);
     document.removeEventListener('visibilitychange', this.onVisibility);
     if (this.titleBase) document.title = this.titleBase;

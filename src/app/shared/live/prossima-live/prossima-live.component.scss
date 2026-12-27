@@ -1,0 +1,66 @@
+.pl {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+  max-width: 100%;
+  min-height: 48px;
+  padding: 0.45rem 1.1rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 24px;
+  // opaco: in home sotto passano le carte 3D
+  background: var(--surface-1);
+  color: var(--text);
+  font-size: 0.92rem;
+  line-height: 1.3;
+  text-decoration: none;
+  transition: border-color var(--t-fast);
+
+  &:hover {
+    border-color: var(--copper-500);
+  }
+
+  &[data-stato='ora'] {
+    border-color: var(--copper-500);
+  }
+}
+
+.pl__punto {
+  flex: none;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--copper-500);
+
+  [data-stato='ora'] & {
+    background: var(--danger);
+    animation: pl-respira 1.8s ease-in-out infinite;
+  }
+}
+
+// Due righe al massimo: un titolo lungo non deve far salire la riga sul testo.
+.pl__testo {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-width: 0;
+}
+
+.pl__azione {
+  flex: none;
+  color: var(--copper-600);
+  font-weight: 700;
+}
+
+@keyframes pl-respira {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pl__punto {
+    animation: none !important;
+  }
+}

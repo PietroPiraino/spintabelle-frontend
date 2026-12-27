@@ -92,6 +92,9 @@ export class AdminLessonsComponent {
     // anteprima gratuita: la lezione resta visibile a tutti i registrati
     freePreview: [false],
     videoDate: ['', Validators.required],
+    // Solo in creazione: Discord ed email agli abbonati. ⚠️ In modifica non si
+    // mostra e non si manda: il server la rifiuta.
+    avvisaIscritti: [true],
   });
 
   private readonly baseline = signal('');
@@ -233,7 +236,12 @@ export class AdminLessonsComponent {
     this.formAperto.set(null);
     this.confermaElimina.set(false);
     this.editingId.set(null);
-    this.form.reset({ stakes: 'LOW', freePreview: false, categoria: '' });
+    this.form.reset({
+      stakes: 'LOW',
+      freePreview: false,
+      categoria: '',
+      avvisaIscritti: true,
+    });
     this.selectedTags.set([]);
     this.error.set(null);
   }
@@ -255,6 +263,7 @@ export class AdminLessonsComponent {
       stakes,
       freePreview,
       videoDate,
+      avvisaIscritti,
     } = this.form.getRawValue();
     const payload = {
       title,
@@ -274,12 +283,18 @@ export class AdminLessonsComponent {
     const id = this.editingId();
     const request$ = id
       ? this.lessonsApi.update(id, payload)
-      : this.lessonsApi.create(payload);
+      : this.lessonsApi.create({ ...payload, avvisaIscritti });
 
     request$.subscribe({
       next: () => {
         this.saving.set(false);
-        this.feedback.set(id ? 'Lezione aggiornata.' : 'Lezione creata.');
+        this.feedback.set(
+          id
+            ? 'Lezione aggiornata.'
+            : avvisaIscritti
+              ? 'Lezione creata. Discord avvisato, email agli abbonati in partenza.'
+              : 'Lezione creata, senza avvisi.',
+        );
         this.cancelEdit();
         // Una lezione nuova (data video recente) appare in cima: torna a pagina 1.
         if (!id) this.currentPage.set(1);

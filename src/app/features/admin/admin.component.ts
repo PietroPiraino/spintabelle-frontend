@@ -86,6 +86,8 @@ export class AdminComponent {
         return this.pending.segnalazioni();
       case 'canale':
         return this.pending.canale();
+      case 'registrazioni':
+        return this.pending.registrazioni();
     }
   }
 

@@ -11,7 +11,9 @@ export type AdminBadge =
   | 'redazione'
   | 'segnalazioni'
   /** Il video del canale YouTube proposto e in attesa di approvazione (0 o 1). */
-  | 'canale';
+  | 'canale'
+  /** Registrazioni di live non riuscite: il file si perde dopo 3 giorni. */
+  | 'registrazioni';
 
 export interface AdminNavItem {
   /** Segmento figlio sotto `/admin` (`''` = Panoramica). */
@@ -50,7 +52,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
     label: 'Contenuti',
     items: [
       { path: 'lezioni', label: 'Lezioni', icon: 'graduation-cap' },
-      { path: 'live', label: 'Live', icon: 'video' },
+      { path: 'live', label: 'Live', icon: 'video', badge: 'registrazioni' },
       { path: 'news', label: 'News', icon: 'newspaper' },
       {
         path: 'redazione',

@@ -2,6 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { AdminHandsService } from './admin-hands.service';
 import { AffiliationsService } from './affiliations.service';
 import { CanaleService } from './canale.service';
+import { LiveService } from './live.service';
 import { NewsService } from './news.service';
 import { SubscriptionsService } from './subscriptions.service';
 
@@ -24,6 +25,7 @@ export class AdminPendingService {
   private readonly handsApi = inject(AdminHandsService);
   private readonly subscriptionsApi = inject(SubscriptionsService);
   private readonly canaleApi = inject(CanaleService);
+  private readonly liveApi = inject(LiveService);
 
   readonly richieste = signal<number | null>(null);
   readonly affiliazioni = signal<number | null>(null);
@@ -33,6 +35,8 @@ export class AdminPendingService {
   readonly segnalazioni = signal<number | null>(null);
   /** Il video del canale in attesa di approvazione: 0 o 1, non serve altro. */
   readonly canale = signal<number | null>(null);
+  /** Registrazioni non riuscite dell'ultima settimana. */
+  readonly registrazioni = signal<number | null>(null);
 
   /** Istante dell'ultimo refresh non forzato partito davvero. */
   private lastRefresh = 0;
@@ -72,6 +76,10 @@ export class AdminPendingService {
     this.canaleApi.pendingCount().subscribe({
       next: (res) => this.canale.set(res.inAttesa),
       error: () => this.canale.set(null),
+    });
+    this.liveApi.pendingCount().subscribe({
+      next: (res) => this.registrazioni.set(res.registrazioniFallite),
+      error: () => this.registrazioni.set(null),
     });
   }
 }

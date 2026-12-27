@@ -171,6 +171,19 @@ export class AdminLiveComponent {
     () => this.passate().filter((s) => s.recordingState === 'READY').length,
   );
 
+  /**
+   * Quante registrazioni non riuscite nell'ultima settimana: la stessa finestra
+   * del badge (`FALLITE_GIORNI` nel backend). Dopo, il file non c'è più.
+   */
+  protected readonly fallite = computed(() => {
+    const limite = this.adesso() - 7 * 86_400_000;
+    return this.passate().filter(
+      (s) =>
+        s.recordingState === 'FAILED' &&
+        new Date(s.startsAt).getTime() >= limite,
+    ).length;
+  });
+
   protected readonly editingId = signal<string | null>(null);
   protected readonly saving = signal(false);
   protected readonly publishing = signal(false);

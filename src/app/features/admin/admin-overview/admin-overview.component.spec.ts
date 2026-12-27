@@ -213,6 +213,9 @@ describe('AdminOverviewComponent (Panoramica)', () => {
   // fallire `http.verify()` di TUTTE le prove di questo file.
   const isCanale = (r: { url: string }) =>
     r.url === `${API}/admin/canale/pending-count`;
+  // Sesta: le registrazioni di live non riuscite.
+  const isRegistrazioni = (r: { url: string }) =>
+    r.url === `${API}/live/pending-count`;
 
   const el = () => fixture.nativeElement as HTMLElement;
   // ⚠️ `textContent` e mai `innerText`: il secondo restituisce il testo COME
@@ -258,6 +261,7 @@ describe('AdminOverviewComponent (Panoramica)', () => {
     tessera(nome, etichetta).querySelector('.admin-kpi__nota')?.textContent ?? '';
 
   /** Risponde alle SETTE chiamate del costruttore (cruscotto, stats, audit, 4 conteggi). */
+  let registrazioniFallite = 0;
   const flushAll = async ({
     cruscotto = cruscottoView() as CruscottoConteggi | null,
     stats = statsView() as AdminStatsView | null,
@@ -331,12 +335,16 @@ describe('AdminOverviewComponent (Panoramica)', () => {
     // Il badge del canale non ha una tessera nella Panoramica: qui si
     // consuma soltanto, con un valore neutro.
     http.expectOne(isCanale).flush({ inAttesa: 0 });
+    http
+      .expectOne(isRegistrazioni)
+      .flush({ registrazioniFallite: registrazioniFallite });
 
     await fixture.whenStable();
     fixture.detectChanges();
   };
 
   beforeEach(async () => {
+    registrazioniFallite = 0;
     await TestBed.configureTestingModule({
       imports: [AdminOverviewComponent],
       providers: [
@@ -357,7 +365,7 @@ describe('AdminOverviewComponent (Panoramica)', () => {
 
   // ── Le sette richieste e gli scheletri ─────────────────────────────────────
 
-  it('fa OTTO richieste: cruscotto, stats senza `months`, log limit 8, richieste limit 1, quattro conteggi', async () => {
+  it('fa NOVE richieste: cruscotto, stats senza `months`, log limit 8, richieste limit 1, cinque conteggi', async () => {
     const cruscotto = http.expectOne(isCruscotto);
     expect(cruscotto.request.params.keys().length).toBe(0);
 
@@ -384,7 +392,18 @@ describe('AdminOverviewComponent (Panoramica)', () => {
     // `AdminPendingService` lo chiede per la sidebar — e una richiesta non
     // consumata fa fallire `http.verify()`.
     http.expectOne(isCanale).flush({ inAttesa: 0 });
+    http.expectOne(isRegistrazioni).flush({ registrazioniFallite: 0 });
     await fixture.whenStable();
+  });
+
+  it('una registrazione non riuscita si legge per prima; senza, la riga non c’è', async () => {
+    registrazioniFallite = 1;
+    await flushAll();
+    const riga = (fixture.nativeElement as HTMLElement).querySelector(
+      '[data-registrazioni]',
+    )!;
+    expect(riga.textContent).toContain('Una registrazione non è diventata');
+    expect(riga.querySelector('a')!.getAttribute('href')).toBe('/admin/live');
   });
 
   it('prima del flush riserva lo spazio con gli scheletri (≥ 6 tessere), mai con zeri', async () => {

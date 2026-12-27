@@ -7,6 +7,7 @@ import {
   LiveRoomToken,
   LiveSession,
   LiveSessionPayload,
+  ProssimaLivePubblica,
   PublishRecordingPayload,
 } from '../models/api.models';
 
@@ -25,6 +26,20 @@ export class LiveService {
     let params = new HttpParams();
     if (includePast) params = params.set('includePast', 'true');
     return this.http.get<LiveSession[]>(`${API}/live`, { params });
+  }
+
+  /** La prossima lezione in sala, senza account: niente titolo né id. */
+  prossima(): Observable<{ prossima: ProssimaLivePubblica | null }> {
+    return this.http.get<{ prossima: ProssimaLivePubblica | null }>(
+      `${API}/live/prossima`,
+    );
+  }
+
+  /** Admin: registrazioni non riuscite dell'ultima settimana (badge «Live»). */
+  pendingCount(): Observable<{ registrazioniFallite: number }> {
+    return this.http.get<{ registrazioniFallite: number }>(
+      `${API}/live/pending-count`,
+    );
   }
 
   /**

@@ -25,7 +25,12 @@
       </p>
       <div class="row rise" style="animation-delay: 240ms">
         @if (auth.isAuthenticated()) {
-          <a routerLink="/lezioni" class="btn btn--primary">Vai alle lezioni</a>
+          <!-- A lezione in corso il pulsante principale porta in sala. -->
+          @if (live.salaAperta(); as sala) {
+            <a [routerLink]="sala" class="btn btn--primary">Entra nella live</a>
+          } @else {
+            <a routerLink="/lezioni" class="btn btn--primary">Vai alle lezioni</a>
+          }
           <a routerLink="/tabelle" class="btn btn--ghost">Tabelle</a>
         } @else {
           <a routerLink="/registrazione" class="btn btn--primary">Inizia ora — è gratis</a>
@@ -36,6 +41,11 @@
         <span aria-hidden="true">7♣ 4♣</span> — anche la mano peggiore si può giocare bene.
       </p>
     </div>
+  </div>
+  <!-- ⚠️ In posizione assoluta: arriva dopo il primo disegno, e in flusso
+       spingerebbe giù la pagina. Il posto glielo tiene `.hero__inner`. -->
+  <div class="hero__live">
+    <div class="container"><app-prossima-live /></div>
   </div>
 </section>
 

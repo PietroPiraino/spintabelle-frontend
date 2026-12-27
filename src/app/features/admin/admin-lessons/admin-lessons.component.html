@@ -249,6 +249,15 @@
         </label>
       </div>
 
+      @if (!editingId()) {
+        <div class="field">
+          <label class="row admin-panel__check">
+            <input type="checkbox" formControlName="avvisaIscritti" />
+            <span>Avvisa gli iscritti (Discord ed email agli abbonati)</span>
+          </label>
+        </div>
+      }
+
       <div class="field">
         <label for="videoDate">Data del video</label>
         <input

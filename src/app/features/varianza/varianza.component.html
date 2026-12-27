@@ -194,7 +194,7 @@
               <p class="vz__empty-title">Simulazione in corso… {{ (progress() * 100).toFixed(0) }}%</p>
             } @else {
               <div class="vz__empty-model">
-                <app-subscribe-model [spec]="octopusSpec" />
+                <app-subscribe-model [spec]="mascotteSpec" />
               </div>
               <p class="vz__empty-title">Pronto a scoprire la tua varianza?</p>
               <p class="vz__empty-sub">Imposta formato, edge e volume qui a fianco, poi premi <strong>Simula</strong>.</p>
@@ -642,10 +642,11 @@
     </section>
 
     <p class="vz__credits">
-      Mascotte 3D: “Octopus Plush” di Surkee — licenza
+      Mascotte 3D:
+      <a href="https://sketchfab.com/3d-models/fish-81d01e6ce8f745778e2629bca80724af" target="_blank" rel="noopener">“Fish”</a>
+      di ethem, licenza
       <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>,
-      via <a href="https://www.fab.com/listings/0170a229-2d64-4f27-ae0b-6cf775fb088a" target="_blank" rel="noopener">Fab</a>
-      (ridimensionata e illuminata per il sito).
+      via Sketchfab (ridimensionata, ricolorata e illuminata per il sito).
     </p>
   </div>
 </section>

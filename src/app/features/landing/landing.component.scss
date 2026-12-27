@@ -12,6 +12,25 @@
   position: relative;
   z-index: 2;
   padding-block: clamp(3rem, 9vw, 7rem);
+  // Il posto della riga «Prossima lezione» (due righe di testo più il margine):
+  // c'è sempre, così sugli schermi bassi non finisce sopra il testo.
+  padding-bottom: max(6.2rem, 9vw);
+}
+
+.hero__live {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 1.1rem;
+  z-index: 3;
+  // la fascia è larga quanto lo schermo: si clicca solo la riga
+  pointer-events: none;
+
+  app-prossima-live {
+    display: block;
+    pointer-events: auto;
+    width: fit-content;
+    max-width: 100%;
+  }
 }
 
 .hero__copy {
