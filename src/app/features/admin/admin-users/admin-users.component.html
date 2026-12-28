@@ -298,6 +298,48 @@
         </p>
       }
 
+      <!-- ── Lezioni in più ────────────────────────────────────────────── -->
+      @if (haLimite(u)) {
+        <details class="admin-modale__sez" [open]="fermoSulLimite()">
+          <summary class="admin-modale__sum">Lezioni in più</summary>
+          <div class="admin-modale__corpo">
+            <p class="admin-nota">
+              Per chi è fermo sul limite (10 lezioni nuove in 24 ore, 40 in 30 giorni) e
+              ti scrive che gliene servono altre. Valgono 24 ore, solo per questa persona,
+              e si usano quando il limite è finito. Se premi di nuovo si riparte da 10:
+              non si sommano.
+            </p>
+            <div class="field">
+              <label for="mod-lez">Motivo</label>
+              <input
+                id="mod-lez"
+                type="text"
+                class="input"
+                formControlName="motivoLezioni"
+                maxlength="500"
+                aria-describedby="mod-lez-aiuto"
+              />
+            </div>
+            <p id="mod-lez-aiuto" class="admin-nota">
+              Resta nel log. Il sito non gli scrive: avvisalo tu.
+            </p>
+            <div class="row admin-panel__actions">
+              <button
+                type="button"
+                class="btn btn--primary btn--sm"
+                [disabled]="salvando() || !motivoLezioniValido()"
+                (click)="daiLezioni(u)"
+              >
+                Dai altre 10 lezioni
+              </button>
+            </div>
+            @if (erroreLezioni(); as e) {
+              <div class="form-feedback is-error" role="alert">{{ e }}</div>
+            }
+          </div>
+        </details>
+      }
+
       <!-- ── Ruolo ─────────────────────────────────────────────────────── -->
       <details class="admin-modale__sez" open>
         <summary class="admin-modale__sum">Ruolo e accesso</summary>
@@ -868,7 +910,7 @@
               @for (v of visteLezioni()!; track v.lessonId) {
                 <li>
                   @if (v.ultimaAperturaAt) {
-                    {{ v.ultimaAperturaAt | date: 'dd MMM yyyy' }} ·
+                    {{ v.ultimaAperturaAt | date: 'dd MMM yyyy, HH:mm' }} ·
                   }
                   <strong>{{ v.titolo }}</strong>
                   · {{ v.aperture }}

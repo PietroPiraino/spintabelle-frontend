@@ -20,6 +20,7 @@ export const ACTION_LABELS: Record<string, string> = {
   'edit-profile': 'Dati modificati',
   'suspend-content': 'Accesso ai contenuti sospeso',
   'restore-content': 'Accesso ai contenuti riattivato',
+  'extra-lessons': 'Altre 10 lezioni date',
   'download-dossier': 'Fascicolo scaricato',
   'grant-discount-eligibility': 'Codice sconto assegnato',
   'revoke-discount-eligibility': 'Codice sconto revocato',

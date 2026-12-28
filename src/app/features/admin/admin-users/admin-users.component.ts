@@ -179,6 +179,7 @@ export class AdminUsersComponent {
     verificato: false,
     codiceSconto: '',
     motivoSospensione: '',
+    motivoLezioni: '',
     // Recupero di un'affiliazione preesistente (vedi `inserisciAffiliazione`).
     affSala: '',
     affUsername: '',
@@ -435,8 +436,10 @@ export class AdminUsersComponent {
       verificato: user.verified,
       codiceSconto: '',
       motivoSospensione: '',
+      motivoLezioni: '',
     });
     this.erroreSospensione.set(null);
+    this.erroreLezioni.set(null);
     this.erroreFascicolo.set(null);
     this.ultimaConcessione.set(null);
     this.riallineaBaseline();
@@ -979,6 +982,57 @@ export class AdminUsersComponent {
         );
         this.scaricando.set(false);
         this.erroreFascicolo.set(testo);
+      },
+    });
+  }
+
+  // ── Lezioni in più ───────────────────────────────────────────────────────
+
+  protected readonly erroreLezioni = signal<string | null>(null);
+
+  protected readonly motivoLezioniValido = computed(
+    () => String(this.valori()['motivoLezioni'] ?? '').trim().length >= 3,
+  );
+
+  /** Fermo sul limite delle lezioni: la sezione nasce aperta. */
+  protected readonly fermoSulLimite = computed(
+    () =>
+      this.accesso()?.motivi.some(
+        (m) => m.tipo === 'LIMITE' && m.contenuto === 'LEZIONE',
+      ) ?? false,
+  );
+
+  /** Amministratori e coach non hanno limite; a chi è sospeso non servirebbero. */
+  protected haLimite(user: AdminUser): boolean {
+    return (
+      user.role !== 'ADMIN' && user.role !== 'COACH' && !user.contenutiSospesiAt
+    );
+  }
+
+  protected daiLezioni(user: AdminUser): void {
+    const motivo = this.form.controls.motivoLezioni.value.trim();
+    if (this.salvando() || motivo.length < 3) return;
+    const mio = this.seq;
+    this.salvando.set(true);
+    this.erroreLezioni.set(null);
+    this.feedback.set(null);
+    this.usersApi.daiLezioni(user.id, motivo).subscribe({
+      next: (a) => {
+        this.salvando.set(false);
+        this.seCorrente(mio, () => {
+          this.form.controls.motivoLezioni.setValue('');
+          this.accesso.set(a);
+          this.accessoErrore.set(false);
+          this.esito(`Date altre 10 lezioni a ${user.email}: valgono 24 ore.`);
+        });
+      },
+      error: (err: unknown) => {
+        this.salvando.set(false);
+        this.seCorrente(mio, () =>
+          this.erroreLezioni.set(
+            apiErrorMessage(err, 'Le lezioni non sono state date. Riprova.'),
+          ),
+        );
       },
     });
   }

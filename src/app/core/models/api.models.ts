@@ -394,7 +394,8 @@ export interface ElencoAbbonati {
 export type MotivoAccesso =
   | { tipo: 'EMAIL' | 'GRATUITO' | 'CONDIZIONI' }
   | { tipo: 'SOSPESO' | 'SCADUTO'; dal: string }
-  | { tipo: 'LIMITE'; contenuto: 'LEZIONE' | 'DOCUMENTO'; finoAl: string };
+  | { tipo: 'LIMITE'; contenuto: 'LEZIONE' | 'DOCUMENTO'; finoAl: string }
+  | { tipo: 'LEZIONI_EXTRA'; restanti: number; finoAl: string };
 
 /** «Cosa vede adesso»: sì o no, e tutti i perché. */
 export interface AccessoView {

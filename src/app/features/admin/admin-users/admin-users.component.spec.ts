@@ -795,6 +795,96 @@ describe('AdminUsersComponent', () => {
       });
     });
 
+    describe('dare altre 10 lezioni', () => {
+      const comando = () =>
+        [...fixture.nativeElement.querySelectorAll('button')].find(
+          (b: HTMLButtonElement) =>
+            /Dai altre 10 lezioni/.test(b.textContent ?? ''),
+        ) as HTMLButtonElement | undefined;
+      const sezione = () =>
+        comando()!.closest('details') as HTMLDetailsElement;
+      const URL_LEZ = `${environment.API_URL}/admin/users/u1/lezioni-extra`;
+      const fermo = {
+        vede: true,
+        motivi: [
+          {
+            tipo: 'LIMITE',
+            contenuto: 'LEZIONE',
+            finoAl: '2026-12-29T09:30:00.000Z',
+          },
+        ],
+        scadeIl: null,
+      };
+      const leggiAccesso = async (corpo: unknown) => {
+        http
+          .expectOne((r) => r.url === `${API}/admin/users/u1/accesso`)
+          .flush(corpo as object);
+        await stabilizza();
+      };
+
+      it('chi è fermo trova la sezione aperta; dato lo sblocco, la scheda lo dice', async () => {
+        await rispondi(pagina([utente()]));
+        await apri();
+        expect(sezione().open).toBe(false);
+        await leggiAccesso(fermo);
+        expect(sezione().open).toBe(true);
+        expect(comando()!.disabled).toBe(true);
+
+        fixture.componentInstance['form'].controls.motivoLezioni.setValue(
+          ' recupera durante le feste ',
+        );
+        await stabilizza();
+        comando()!.click();
+        const req = http.expectOne(URL_LEZ);
+        expect(req.request.body).toEqual({ motivo: 'recupera durante le feste' });
+        req.flush({
+          vede: true,
+          motivi: [
+            {
+              tipo: 'LEZIONI_EXTRA',
+              restanti: 10,
+              finoAl: '2026-12-29T17:00:00.000Z',
+            },
+          ],
+          scadeIl: null,
+        });
+        await stabilizza();
+        expect(testo()).toContain('Ha ancora 10 lezioni in più, fino al 29 dicembre');
+        expect(testo()).toContain('Date altre 10 lezioni');
+        expect(testo()).not.toContain('Limite di lezioni nuove raggiunto');
+        expect(comando()!.disabled).toBe(true);
+      });
+
+      it('⚠️ se non riesce lo dice nella scheda e il motivo resta scritto', async () => {
+        await rispondi(pagina([utente()]));
+        await apri();
+        const campo =
+          fixture.componentInstance['form'].controls.motivoLezioni;
+        campo.setValue('prova');
+        await stabilizza();
+        comando()!.click();
+        http
+          .expectOne(URL_LEZ)
+          .flush('x', { status: 500, statusText: 'Server Error' });
+        await stabilizza();
+        expect(sezione().querySelector('[role="alert"]')?.textContent).toContain(
+          'non sono state date',
+        );
+        expect(campo.value).toBe('prova');
+      });
+
+      it('non compare per un coach né per chi è sospeso', async () => {
+        await rispondi(
+          pagina([utente({ contenutiSospesiAt: '2026-12-24T10:00:00.000Z' })]),
+        );
+        await apri();
+        expect(comando()).toBeUndefined();
+        const c = fixture.componentInstance;
+        expect(c['haLimite'](utente({ role: 'COACH' }))).toBe(false);
+        expect(c['haLimite'](utente({ role: 'STAKATO' }))).toBe(true);
+      });
+    });
+
     describe('sospendere l’accesso ai contenuti', () => {
       const comando = () =>
         [...fixture.nativeElement.querySelectorAll('button')].find(

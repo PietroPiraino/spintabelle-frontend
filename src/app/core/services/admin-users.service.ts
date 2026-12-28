@@ -154,6 +154,14 @@ export class AdminUsersService {
     });
   }
 
+  /** Altre 10 lezioni nuove per 24 ore, a chi è fermo sul limite. */
+  daiLezioni(id: string, motivo: string): Observable<AccessoView> {
+    return this.http.post<AccessoView>(
+      `${API}/admin/users/${id}/lezioni-extra`,
+      { motivo },
+    );
+  }
+
   /** Il fascicolo in PDF: condizioni accettate, limite superato, aperture. */
   fascicolo(id: string): Observable<Blob> {
     return this.http.get(`${API}/admin/users/${id}/fascicolo`, {

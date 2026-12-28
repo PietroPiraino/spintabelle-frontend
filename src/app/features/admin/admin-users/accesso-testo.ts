@@ -34,6 +34,8 @@ export function motivoTesto(m: MotivoAccesso): string {
       return 'Condizioni d’uso da accettare: il sito gliele chiede alla prima lezione, al primo documento o alla prima live.';
     case 'LIMITE':
       return `Limite di ${m.contenuto === 'LEZIONE' ? 'lezioni nuove' : 'documenti'} raggiunto: si sblocca il ${DATA_ORA.format(new Date(m.finoAl))}.`;
+    case 'LEZIONI_EXTRA':
+      return `${m.restanti === 1 ? 'Ha ancora 1 lezione' : `Ha ancora ${m.restanti} lezioni`} in più, fino al ${DATA_ORA.format(new Date(m.finoAl))}.`;
   }
 }
 
